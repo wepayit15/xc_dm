@@ -3,7 +3,7 @@
 Tools that run on the operator's servers but are not part of the panel package.
 Credentials never go in the repo: `config.json` lives on MAIN only (`/root/vod-sync/config.json`, mode 600); `config.example.json` shows its shape.
 
-## Daily Odin sync — `odin_sync.php` (since 23 Dec 2026)
+## Daily Odin sync — `odin_sync.php`
 
 Keeps three things the same as Odin's lines, every day at **17:00 Europe/Malta**:
 
@@ -20,9 +20,9 @@ Keeps three things the same as Odin's lines, every day at **17:00 Europe/Malta**
 - Log: one summary line per run in `/root/vod-sync/sync.log`.
 - Install: copy `odin_sync.php` and a filled `config.json` to `/root/vod-sync/` (700/600), `xcdm-odin-sync.service` + `.timer` to `/etc/systemd/system/`, then `systemctl daemon-reload && systemctl enable --now xcdm-odin-sync.timer`.
 
-## One-time imports — `import_movies.php`, `import_series.php`
+## Imports — `import_movies.php`, `import_series.php`
 
-The 23 Dec 2026 imports (24,844 movies; 4,695 series with 157,995 episodes) from Odin playlists, direct-proxy on server 9. `import_series.php` takes Odin's series details and season/episode numbers from read-only JSONL exports of Odin's `series` and `series_episodes` tables. Both dry-run unless `--apply`; already-imported items are skipped (same `import_source_hash`). The daily sync took over from them.
+Import movies or series from an Odin playlist as direct-proxy VOD on one server. `import_series.php` takes the series details and season/episode numbers from read-only JSONL exports of Odin's `series` and `series_episodes` tables. Both dry-run unless `--apply`; already-imported items are skipped (same `import_source_hash`).
 
 ## Cleanup check — `cleancheck.sh`
 

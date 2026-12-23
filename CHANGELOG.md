@@ -15,13 +15,6 @@ Versions are listed newest first.
 
 ---
 
-## Operations, 23 Dec 2026 (not panel code; see `selfhosted/ops/README.md`)
-
-- **VOD from Odin:** 24,844 movies (MOVIES, ADULT MOVIES bouquets) and 4,695 series / 157,995 episodes (SERIES bouquet) imported as direct-proxy VOD on server 9 (DEDI OVH 128 GB), so viewers never see Odin's address. ADULTS category marked adult. Both bouquets are in the two packages.
-- **Daily Odin sync** (`odin_sync.php`, systemd timer 17:00 Europe/Malta on MAIN): movies, series and the live categories -3 SERIE A & COPPA, -9 CHAMPIONS LEAGUE, -1 PREMIER LEAGUE & CUPS, -5 LA LIGA & COPPA kept the same as Odin; deletes skipped when over 10% or the list is empty.
-- **Servers:** server 9 added as a load balancer (fanout supervisor on since v070); Poland's 61 always-on channels moved to server 9; dead always-on channels (1496, 48, 64, 40-44, 290) set to on-demand. DE 2's segment folder is on disk while its panel setting "Disable RAM disk" is ticked (pending the operator).
-- **Categories:** the panel's own categories merged into the ones imported from Odin (PEACOCK, HUB PREMIER, USA, NEWS, DOCUMENTARY, DAZN ITALIA, ITALIA MOVIES, ITALIAN SPORTS, AUSTRALIAN, discovery plus); empty ones deleted. Backups in MAIN `/root/backup-odin-resellers/`.
-
 ## v070 (2026-12-23)
 
 New load balancers come up with the fanout supervisor working.
