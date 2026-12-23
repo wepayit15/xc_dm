@@ -63,6 +63,40 @@ final class ServeOnlyInstallPreserveConfigTest extends TestCase {
 		$this->write('nginx/conf/server.key', 'SELFSIGNEDKEY');
 	}
 
+	/** XC_DM v070: the package switches the fanout supervisor on; a node it was off on stays off. */
+	public function testAReinstallKeepsTheSupervisorOffWhereItWasOff(): void {
+		$this->write('xc_fanout/config.json', 'TUNED');
+		$this->assertSame(0, $this->sh(LbInstallFlow::stashConfigScript($this->home, $this->keep)));
+		$this->wipeBinAndLayDefaults();
+		$this->write('xc_fanout/supervise', '');
+		$this->assertSame(0, $this->sh(LbInstallFlow::restoreConfigScript($this->home, $this->keep)));
+		$this->assertFileDoesNotExist($this->home . 'bin/xc_fanout/supervise');
+	}
+
+	public function testAReinstallKeepsTheSupervisorOnWhereItWasOn(): void {
+		$this->write('xc_fanout/config.json', 'TUNED');
+		$this->write('xc_fanout/supervise', '');
+		$this->assertSame(0, $this->sh(LbInstallFlow::stashConfigScript($this->home, $this->keep)));
+		$this->wipeBinAndLayDefaults();
+		$this->write('xc_fanout/supervise', '');
+		$this->assertSame(0, $this->sh(LbInstallFlow::restoreConfigScript($this->home, $this->keep)));
+		$this->assertFileExists($this->home . 'bin/xc_fanout/supervise');
+	}
+
+	public function testAFirstInstallGetsTheSupervisorFromThePackage(): void {
+		$this->assertSame(0, $this->sh(LbInstallFlow::stashConfigScript($this->home, $this->keep)));
+		$this->wipeBinAndLayDefaults();
+		$this->write('xc_fanout/supervise', '');
+		$this->assertSame(0, $this->sh(LbInstallFlow::restoreConfigScript($this->home, $this->keep)));
+		$this->assertFileExists($this->home . 'bin/xc_fanout/supervise');
+	}
+
+	public function testThePackageBuildersAddTheSwitch(): void {
+		foreach (['install_selfhosted.py', 'rebuild_lb_package.py'] as $rFile) {
+			$this->assertStringContainsString('bin/xc_fanout/supervise', (string) file_get_contents(__DIR__ . '/../../selfhosted/build/' . $rFile), $rFile);
+		}
+	}
+
 	public function testReinstallPreservesTunedConfigAndRealCert(): void {
 		$this->write('xc_fanout/config.json', 'TUNED');
 		$this->write('certbot/config/live/lb/fullchain.pem', 'REALCERT');

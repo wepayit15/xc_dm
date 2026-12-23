@@ -238,6 +238,8 @@ class LbInstallFlow {
 			. 'if [ -d "' . $rK . '" ]; then echo ' . self::PRESERVE_SENTINEL . '; exit 0; fi' . "\n"
 			. 'mkdir -p "' . $rK . '"' . "\n"
 			. 'if [ -e "' . $rH . '/bin/xc_fanout/config.json" ]; then cp -a "' . $rH . '/bin/xc_fanout/config.json" "' . $rK . '/fanout.json"; fi' . "\n"
+			// XC_DM v070: the package switches the fanout supervisor on; a node it was turned off on stays off.
+			. 'if [ -d "' . $rH . '/bin/xc_fanout" ] && [ ! -e "' . $rH . '/bin/xc_fanout/supervise" ]; then touch "' . $rK . '/supervise.off"; fi' . "\n"
 			. 'if [ -e "' . $rH . '/bin/certbot/config" ]; then cp -a "' . $rH . '/bin/certbot/config" "' . $rK . '/certbot"; fi' . "\n"
 			. 'if [ -e "' . $rH . '/bin/nginx/conf/server.crt" ]; then cp -a "' . $rH . '/bin/nginx/conf/server.crt" "' . $rK . '/server.crt"; fi' . "\n"
 			. 'if [ -e "' . $rH . '/bin/nginx/conf/server.key" ]; then cp -a "' . $rH . '/bin/nginx/conf/server.key" "' . $rK . '/server.key"; fi' . "\n"
@@ -258,6 +260,7 @@ class LbInstallFlow {
 			. 'if [ -e "' . $rK . '/certbot" ]; then mkdir -p "' . $rH . '/bin/certbot"; rm -rf "' . $rH . '/bin/certbot/config"; cp -a "' . $rK . '/certbot" "' . $rH . '/bin/certbot/config"; fi' . "\n"
 			. 'if [ -e "' . $rK . '/server.crt" ]; then mkdir -p "' . $rH . '/bin/nginx/conf"; rm -f "' . $rH . '/bin/nginx/conf/server.crt"; cp -a "' . $rK . '/server.crt" "' . $rH . '/bin/nginx/conf/server.crt"; fi' . "\n"
 			. 'if [ -e "' . $rK . '/server.key" ]; then mkdir -p "' . $rH . '/bin/nginx/conf"; rm -f "' . $rH . '/bin/nginx/conf/server.key"; cp -a "' . $rK . '/server.key" "' . $rH . '/bin/nginx/conf/server.key"; fi' . "\n"
+			. 'if [ -e "' . $rK . '/supervise.off" ]; then rm -f "' . $rH . '/bin/xc_fanout/supervise"; fi' . "\n"
 			. 'rm -rf "' . $rK . '"' . "\n"
 			. 'echo ' . self::PRESERVE_SENTINEL;
 	}

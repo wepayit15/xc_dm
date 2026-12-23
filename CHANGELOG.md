@@ -15,6 +15,14 @@ Versions are listed newest first.
 
 ---
 
+## v070 (2026-12-23)
+
+New load balancers come up with the fanout supervisor working.
+- **Found on server 9 (new LB, 23 Dec):** its ~80 channels ran under PHP monitors (about 45 MB each, ~4.5 GB), and switching the supervisor on did not help. MAIN's own `Streaming/Fanout/FanoutClient.php` was older than the LBs' (v046 shipped the adoption code, `ingestSocketPath`, to the LBs only), and the LB package is built from MAIN's tree, so a new LB got the old file: every hand-over died on the missing method. It was the only file in the package that differed from what DE runs.
+- MAIN now has the current `FanoutClient.php`, so the LB package is complete again.
+- The LB package (installer `build_lb_package` and `rebuild_lb_package.py`) carries the switch `bin/xc_fanout/supervise`: a new LB has the supervisor on. Delete the file on a node to turn it off there; a reinstall keeps a node off where it was off (`LbInstallFlow` stash/restore).
+- Tests: `ServeOnlyInstallPreserveConfigTest` (off stays off, on stays on, first install gets it, both builders add it).
+
 ## v069 (2026-12-23)
 
 MAG series list paging: "next page" showed page 1 again. `getSeries()` in the portal read the requested page from `$rRequest` without declaring it global, so the page was always empty and the list always answered page 1. It now reads the page as the movie and channel lists do. It was the only portal function with that mistake.

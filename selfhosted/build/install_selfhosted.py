@@ -695,6 +695,10 @@ def build_lb_package():
         if os.path.exists(src):
             os.makedirs(os.path.dirname(os.path.join(tmp, rel)), exist_ok=True)
             shutil.copy2(src, os.path.join(tmp, rel))
+    # XC_DM v070: a new load balancer comes up with the fanout supervisor on (the
+    # switch is this empty file; delete it on a node to turn it off there).
+    os.makedirs(os.path.join(tmp, "bin/xc_fanout"), exist_ok=True)
+    open(os.path.join(tmp, "bin/xc_fanout/supervise"), "w").close()
     out = f"{install_dir}/loadbalancer.tar.gz"
     run_command(f'tar -czf "{out}" -C "{tmp}" .')
     shutil.rmtree(tmp, ignore_errors=True)
