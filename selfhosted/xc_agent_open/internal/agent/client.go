@@ -26,7 +26,7 @@ const Proto = 1
 var AgentName = "xc_agent/" + Version
 
 // Version is the open agent's version, reported at hello as agent_version.
-var Version = "open-0.2.7"
+var Version = "open-0.2.8"
 
 // Denial is a panel-signed refusal (`den`).
 type Denial struct {

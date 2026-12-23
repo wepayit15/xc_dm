@@ -709,8 +709,13 @@ func (r *Replica) walk(full bool) error {
 		from, head, withheld = r.st.StreamsPass.From, r.st.StreamsPass.Head, r.st.StreamsPass.Withheld
 	}
 	r.mu.Unlock()
+	// XC_DM v071: the held records are read once per walk. Each call covers the
+	// ids from `from` up, and takeStreams only stores ids of the range just
+	// asked, so the map stays right for every later range. Re-reading them per
+	// call (one file each) made a walk over 183k VOD records read ~17M files:
+	// it ran nearly nonstop and held the delta sync behind it.
+	held := r.heldStreams()
 	for calls := 0; calls < 10000; calls++ {
-		held := r.heldStreams()
 		var ids []int64
 		for id := range held {
 			if id >= from {

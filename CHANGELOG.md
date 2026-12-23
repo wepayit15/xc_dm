@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v071 (2026-12-23)
+
+Open agent `open-0.2.8`: the 5-minute stream resync no longer blocks new and edited channels on a node with many records.
+- **Found on server 9 (23 Dec):** new archive channels (9870, 3907, 3908) never reached the node, so every start failed. After the VOD import the node holds ~183k stream records, and the resync walk re-read every record file from disk for each 2,000-id range (~92 times per walk, ~17M file reads). The walk ran almost nonstop and held the sync lock, so deltas from MAIN did not apply and `streams_sync` requests timed out.
+- `Replica.walk` now reads the held records once per walk. Each call only covers ids from the current range upwards and stores records of the range just asked, so one read stays correct for the whole walk.
+- No change to starting, zapping, on-demand or fanout: only the agent's bookkeeping of stream records.
+
 ## v070 (2026-12-23)
 
 New load balancers come up with the fanout supervisor working.
