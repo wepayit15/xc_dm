@@ -1,0 +1,9 @@
+[Unit]
+Description=XC_DM daily Odin sync at 17:00 Malta time
+
+[Timer]
+OnCalendar=*-*-* 17:00:00 Europe/Malta
+Persistent=false
+
+[Install]
+WantedBy=timers.target

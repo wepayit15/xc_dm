@@ -1,0 +1,10 @@
+[Unit]
+Description=XC_DM daily Odin sync (movies, series, live event categories)
+After=network-online.target mariadb.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/xc_vm
+ExecStart=/home/xc_vm/bin/php/bin/php -d memory_limit=3G /root/vod-sync/odin_sync.php --apply
+Nice=10
+TimeoutStartSec=2h

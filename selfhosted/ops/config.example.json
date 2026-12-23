@@ -1,0 +1,8 @@
+{
+  "host": "http://odin.example:80",
+  "server_id": 9,
+  "max_delete_ratio": 0.10,
+  "movies": {"user": "MOVIES_LINE", "pass": "PASSWORD"},
+  "series": {"user": "SERIES_LINE", "pass": "PASSWORD"},
+  "live": {"user": "ALL_LINE", "pass": "PASSWORD", "groups": ["-3 SERIE A & COPPA", "-9 CHAMPIONS LEAGUE", "-1 PREMIER LEAGUE & CUPS", "-5 LA LIGA & COPPA"]}
+}
