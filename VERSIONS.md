@@ -3,17 +3,18 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v071 (installed on all servers since 2026-12-23).
+- **Current:** v072 (installed on all servers since 2026-12-24).
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v071** **(current)** | 2026-12-23 | [`5ebf2f67`](https://github.com/wepayit15/xc_dm/tree/5ebf2f67) | Open agent 0.2.8: the 5-minute stream resync reads held records once per walk, so new and edited channels reach a node with ~183k VOD records again. |
+| **v072** **(current)** | 2026-12-24 | [`ff412b66`](https://github.com/wepayit15/xc_dm/tree/ff412b66) | Searchable category filter (Select2) on the admin list pages. |
+| **v071** | 2026-12-23 | [`5ebf2f67`](https://github.com/wepayit15/xc_dm/tree/5ebf2f67) | Open agent 0.2.8: the 5-minute stream resync reads held records once per walk, so new and edited channels reach a node with ~183k VOD records again. |
 | **v070** | 2026-12-23 | [`32a6aca3`](https://github.com/wepayit15/xc_dm/tree/32a6aca3) | LB package complete again (MAIN's FanoutClient) and ships the fanout supervisor switch; a reinstall keeps a node's off. |
 | **v069** | 2026-12-23 | [`104de4c9`](https://github.com/wepayit15/xc_dm/tree/104de4c9) | MAG series list reads the requested page (next page no longer shows page 1). |
 | **v068** | 2026-12-23 | [`4b46d899`](https://github.com/wepayit15/xc_dm/tree/4b46d899) | Reseller Countries box shows the chosen countries as tags (Select2 starts after the page loads). |
