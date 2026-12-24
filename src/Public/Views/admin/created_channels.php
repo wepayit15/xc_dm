@@ -493,8 +493,18 @@ LayoutRenderer::renderFooter('admin');
                 topEnd: 'search'
             }
         });
+        // XC_DM v072: searchable category filter (Select2 is loaded by the footer).
+        (function() {
+            var cat = jQuery('#filter-category');
+            if (jQuery.fn.select2) {
+                cat.select2({ width: '100%' });
+            }
+            cat.on('change', function() {
+                table.ajax.reload();
+            });
+        })();
 
-        ['filter-category', 'filter-server', 'filter-status'].forEach(function(id) {
+        ['filter-server', 'filter-status'].forEach(function(id) {
             document.getElementById(id).addEventListener('change', function() {
                 table.ajax.reload();
             });

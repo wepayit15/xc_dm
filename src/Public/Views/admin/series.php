@@ -273,10 +273,16 @@ LayoutRenderer::renderFooter('admin');
                 topEnd: 'search'
             }
         });
-
-        document.getElementById('filter-category').addEventListener('change', function() {
-            table.ajax.reload();
-        });
+        // XC_DM v072: searchable category filter (Select2 is loaded by the footer).
+        (function() {
+            var cat = jQuery('#filter-category');
+            if (jQuery.fn.select2) {
+                cat.select2({ width: '100%' });
+            }
+            cat.on('change', function() {
+                table.ajax.reload();
+            });
+        })();
 
         // Bulk selection.
         jQuery('#series-table tbody').on('change', '.row-check', function() {

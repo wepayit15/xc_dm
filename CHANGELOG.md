@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v072 (2026-12-24)
+
+Searchable category filter on the admin list pages.
+- Streams, Movies, Series, Radios, Created Channels and On-demand: the Category filter is a Select2 box with a search field, so a category is found by typing part of its name instead of scrolling the full list.
+- The list reloads on the box's jQuery `change` event (Select2 does not fire a native `change`); the other filters are unchanged.
+- Test: `AdminCategoryFilterSearchTest`.
+
 ## v071 (2026-12-23)
 
 Open agent `open-0.2.8`: the 5-minute stream resync no longer blocks new and edited channels on a node with many records.
