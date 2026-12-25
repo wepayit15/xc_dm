@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v073 (2026-12-25)
+
+Open fanout `open-1.2.2`: two supervisor fixes for RAM that kept growing on the load balancers.
+- **Old segments left after every supervised restart.** The panel's launcher deletes a stream's `<id>_*.ts` before it starts an encoder (`StreamProcess::clearStreamPidSegments`); the fanout supervisor's own restarts (a failure, a source switch) did not. A new run numbers its segments from 0 again, so each restart left the previous run's segments in the RAM disk for good (found 25 Dec: ~6.6 GB on server 9, 0.75 GB on DE 2; channel 536 held four runs). The supervisor now clears them before each start it makes. Adopting an encoder that is already running touches nothing.
+- **Frozen HLS output went unnoticed.** The supervisor only watched the data reaching the daemon. When a source's timestamps jump back (with `-copyts`), the segmenter holds one segment that grows to 2 GB while the encoder buffers 1.8-3 GB in memory and its playlist stops; TS viewers still get data, so nothing restarted it (found 24-25 Dec on 9875, 9884, 291, 3776, 9872 on server 9 and 55 on DE 2, frozen up to 20 h). An encoder that has written its playlist this run, whose playlist then stays unchanged for 120 s while data still flows, is now restarted ("HLS output frozen"). Config `supervise_hls_stall_sec` (0 = 120 s, -1 = off).
+- No change to the ring buffer, joining or on-demand starts. Tests: `hlswatch_test.go`.
+
 ## v072 (2026-12-24)
 
 Searchable category filter on the admin list pages.

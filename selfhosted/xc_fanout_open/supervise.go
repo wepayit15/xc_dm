@@ -123,6 +123,12 @@ type monitor struct {
 	lastErr   string
 	lastPrio  time.Time
 
+	// HLS output watch (open-1.2.2): the playlist's last change, whether this
+	// encoder run has written it at all, and when it was last looked at.
+	hlsSeen  bool
+	hlsMtime time.Time
+	hlsCheck time.Time
+
 	stop chan struct{}
 	done chan struct{}
 }
@@ -308,6 +314,68 @@ func (m *monitor) stallDur() time.Duration {
 	return time.Duration(sec) * time.Second
 }
 
+// hlsStallDur: how long an unchanged playlist may sit while data flows (0 = off).
+func (m *monitor) hlsStallDur() time.Duration {
+	sec := m.d.cfg().SuperviseHlsStallSec
+	if sec < 0 {
+		return 0
+	}
+	if sec == 0 {
+		sec = 120
+	}
+	return time.Duration(sec) * time.Second
+}
+
+// segPaths: the stream's playlist and its segment glob, next to its pid file
+// (content/streams/<id>_.pid -> <id>_.m3u8, <id>_*.ts).
+func (m *monitor) segPaths() (string, string) {
+	dir := filepath.Dir(m.spec.PidPath)
+	return filepath.Join(dir, fmt.Sprintf("%d_.m3u8", m.id)), filepath.Join(dir, fmt.Sprintf("%d_*.ts", m.id))
+}
+
+// clearSegments removes the stream's segment files before an encoder run, as
+// the panel's own launcher does (StreamProcess::clearStreamPidSegments). A new
+// run numbers its segments from 0 again: without this, every supervised
+// restart left the previous run's segments in the RAM disk for good.
+func (m *monitor) clearSegments() int {
+	_, glob := m.segPaths()
+	files, _ := filepath.Glob(glob)
+	n := 0
+	for _, f := range files {
+		if os.Remove(f) == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// hlsFrozen: the encoder has written its playlist during this run, the
+// playlist has not changed for stall, yet data still reaches the daemon (so
+// the source is live and only the HLS output is stuck: a source whose
+// timestamps jumped back holds the segmenter, which grows one segment to
+// 2 GB while the encoder buffers in memory).
+func hlsFrozen(seen bool, mtime, lastData, now time.Time, stall, dataStall time.Duration) bool {
+	return stall > 0 && seen && !mtime.IsZero() && now.Sub(mtime) > stall && !lastData.IsZero() && now.Sub(lastData) <= dataStall
+}
+
+// hlsFrozenLocked looks at the playlist every 5 s (m.mu held).
+func (m *monitor) hlsFrozenLocked(last time.Time) bool {
+	stall := m.hlsStallDur()
+	if stall == 0 || time.Since(m.hlsCheck) < 5*time.Second {
+		return false
+	}
+	m.hlsCheck = time.Now()
+	pl, _ := m.segPaths()
+	st, err := os.Stat(pl)
+	if err != nil {
+		return false
+	}
+	if mt := st.ModTime(); mt.After(m.startedAt) {
+		m.hlsSeen, m.hlsMtime = true, mt
+	}
+	return hlsFrozen(m.hlsSeen, m.hlsMtime, last, time.Now(), stall, m.stallDur())
+}
+
 func (m *monitor) startTimeout() time.Duration {
 	sec := m.spec.Policy.StartTimeoutSec
 	if sec <= 0 {
@@ -338,6 +406,10 @@ func (m *monitor) startLocked(idx int) error {
 	if _, err := s.startIngest(m.d.sockDir); err != nil {
 		return fmt.Errorf("ingest: %v", err)
 	}
+	if n := m.clearSegments(); n > 0 {
+		logf("sup", "stream %d: removed %d segment(s) of the previous run", m.id, n)
+	}
+	m.hlsSeen, m.hlsMtime, m.hlsCheck = false, time.Time{}, time.Time{}
 	cmd := exec.Command("/bin/sh", "-c", "exec "+src.Cmd)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if m.spec.ErrorsPath != "" {
@@ -390,6 +462,8 @@ func (m *monitor) run() {
 			reason = "no data within the start timeout"
 		case m.confirmed && !last.IsZero() && time.Since(last) > m.stallDur():
 			reason = fmt.Sprintf("no data for %s", time.Since(last).Round(time.Second))
+		case m.confirmed && m.hlsFrozenLocked(last):
+			reason = fmt.Sprintf("HLS output frozen for %s", time.Since(m.hlsMtime).Round(time.Second))
 		}
 		if reason == "" {
 			m.priorityLocked()

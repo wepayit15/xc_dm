@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-const version = "open-1.2.1"
+const version = "open-1.2.2"
 
 // Config mirrors the keys FanoutConfig::sync() writes to bin/xc_fanout/config.json.
 type Config struct {
@@ -66,6 +66,10 @@ type Config struct {
 	// SuperviseStallSec: a supervised stream with no data for this long is
 	// restarted (0 = 20 s). See supervise.go.
 	SuperviseStallSec int `json:"supervise_stall_sec"`
+	// SuperviseHlsStallSec: a supervised encoder whose HLS playlist has not
+	// changed for this long while its data still reaches the daemon is
+	// restarted (0 = 120 s, -1 = off). See supervise.go hlsFrozen.
+	SuperviseHlsStallSec int `json:"supervise_hls_stall_sec"`
 }
 
 func defaults() Config {
