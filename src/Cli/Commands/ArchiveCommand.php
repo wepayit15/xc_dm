@@ -209,7 +209,37 @@ class ArchiveCommand implements CommandInterface {
 			$this->logStatus('Reading completed segment #' . $rSegNum . ' (' . number_format($rSegSize / 1024, 1) . ' KB).');
 
 			// Stream the completed segment into the current archive minute file.
-			// A minute boundary check inside the inner loop triggers file rotation.
+			// Rotate to a new archive minute file when the wall-clock minute changes,
+			// only here, between source segments: a source segment begins on a
+			// keyframe and a TS packet, so every minute file does too. Rotating in
+			// the middle of a segment (64 KB at a time) began each minute file in a
+			// broken packet partway through a GOP: catch-up seeks played sound before
+			// the picture (out of sync) and jumped back to the last decodable point.
+			if (gmdate('Y-m-d:H-i') != $rFileTime) {
+				fflush($rWriteFile);
+				fclose($rWriteFile);
+				$rOldFile = ARCHIVE_PATH . $rStreamID . '/' . $rFileTime . '.ts';
+				if ($rBytesWritten === 0) {
+					// Archive started mid-minute or rotation fired before any data
+					// arrived — discard the empty file rather than leaving a stub.
+					@unlink($rOldFile);
+					$this->logStatus('Discarded empty segment file: ' . $rFileTime . '.ts (no data written).');
+				} else {
+					if (!file_exists(ARCHIVE_PATH . $rStreamID)) {
+						mkdir(ARCHIVE_PATH . $rStreamID);
+					}
+					// Find the first keyframe byte offset for timeshift seeking
+					// and write it to a companion .offset file.
+					$rOffset = (StreamUtils::findKeyframe($rOldFile) ?: 0);
+					file_put_contents($rOldFile . '.offset', $rOffset);
+					$this->logStatus('Segment closed: ' . $rFileTime . '.ts — ' . number_format($rBytesWritten / 1024, 1) . ' KB, reads=' . $rLoopIters . ', src_seg=#' . $rSegNum);
+				}
+				$rFileTime = gmdate('Y-m-d:H-i');
+				$this->logStatus('Rotated to new segment file ' . $rFileTime . '.ts.');
+				$rWriteFile = fopen(ARCHIVE_PATH . $rStreamID . '/' . $rFileTime . '.ts', 'a');
+				$rBytesWritten = 0;
+				$rLoopIters = 0;
+			}
 			$rSegFP = @fopen($rSegFile, 'r');
 			if ($rSegFP === false) {
 				// Pruned between the check above and here: feof(false) is a
@@ -219,32 +249,6 @@ class ArchiveCommand implements CommandInterface {
 				continue;
 			}
 			while (!feof($rSegFP)) {
-				// Rotate to a new archive minute file when the wall-clock minute changes.
-				if (gmdate('Y-m-d:H-i') != $rFileTime) {
-					fflush($rWriteFile);
-					fclose($rWriteFile);
-					$rOldFile = ARCHIVE_PATH . $rStreamID . '/' . $rFileTime . '.ts';
-					if ($rBytesWritten === 0) {
-						// Archive started mid-minute or rotation fired before any data
-						// arrived — discard the empty file rather than leaving a stub.
-						@unlink($rOldFile);
-						$this->logStatus('Discarded empty segment file: ' . $rFileTime . '.ts (no data written).');
-					} else {
-						if (!file_exists(ARCHIVE_PATH . $rStreamID)) {
-							mkdir(ARCHIVE_PATH . $rStreamID);
-						}
-						// Find the first keyframe byte offset for timeshift seeking
-						// and write it to a companion .offset file.
-						$rOffset = (StreamUtils::findKeyframe($rOldFile) ?: 0);
-						file_put_contents($rOldFile . '.offset', $rOffset);
-						$this->logStatus('Segment closed: ' . $rFileTime . '.ts — ' . number_format($rBytesWritten / 1024, 1) . ' KB, reads=' . $rLoopIters . ', src_seg=#' . $rSegNum);
-					}
-					$rFileTime = gmdate('Y-m-d:H-i');
-					$this->logStatus('Rotated to new segment file ' . $rFileTime . '.ts.');
-					$rWriteFile = fopen(ARCHIVE_PATH . $rStreamID . '/' . $rFileTime . '.ts', 'a');
-					$rBytesWritten = 0;
-					$rLoopIters = 0;
-				}
 
 				$rChunk = fread($rSegFP, 65536);
 				if ($rChunk === false || $rChunk === '') {

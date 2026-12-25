@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v074 (2026-12-26)
+
+Two admin and catch-up fixes.
+- **Server page, Online Streams: sorting.** The table (`admin/server_view.php`) shares the streams table endpoint with Manage Streams but has its own columns (id, name, clients, uptime, actions, stream info); the endpoint mapped the sort column by Manage Streams' order, so Clients sorted by id, Uptime by the logo, and ID and Name did not sort. The server page's request (`single` without `stream_id`) now has its own map: ID, Name, Clients (viewer count), Uptime (most recently started first when ascending) and Stream info (bitrate). Manage Streams and the stream page are unchanged.
+- **Catch-up recorder: minute files start on a segment boundary.** `ArchiveCommand` rotated to a new archive minute file inside its 64 KB copy loop, so a minute that changed while a source segment was being copied began the next file in the middle of a TS packet and a GOP. Rotation now happens only between source segments, which begin on a keyframe and a packet. Recording, retention and serving are otherwise unchanged.
+
 ## v073 (2026-12-25)
 
 Open fanout `open-1.2.2`: two supervisor fixes for RAM that kept growing on the load balancers.

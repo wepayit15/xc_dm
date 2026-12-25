@@ -938,6 +938,13 @@ class TableController extends BaseAdminController {
 		// control, select, id, icon, title, server, connections, status, player,
 		// EPG, stream info, usage, actions. false = not sortable in SQL.
 		$rOrder = [false, false, "`streams`.`id`", "`streams`.`stream_icon`", "`streams`.`stream_display_name`", "`streams_servers`.`current_source`", "`clients`", "`streams_servers`.`stream_started`", false, false, false, false, "`streams_servers`.`bitrate`"];
+		if (RequestManager::has("single") && !RequestManager::has("stream_id")) {
+			// The server page's Online Streams table (admin/server_view.php) has its
+			// own columns: id, name, clients, uptime, actions, stream info. With the
+			// streams.php list above, Clients sorted by id, Uptime by the logo and ID
+			// and Name not at all. Uptime ascending is the most recently started first.
+			$rOrder = ["`streams`.`id`", "`streams`.`stream_display_name`", "`clients`", "(UNIX_TIMESTAMP() - `streams_servers`.`stream_started`)", false, "`streams_servers`.`bitrate`"];
+		}
 		if (RequestManager::has("order") && (string) (RequestManager::get("order")[0]["column"] ?? '') !== '') {
 			$rOrderRow = (int) (RequestManager::get("order")[0]["column"] ?? 0);
 		} else {
