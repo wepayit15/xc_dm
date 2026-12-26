@@ -27,3 +27,29 @@ Import movies or series from an Odin playlist as direct-proxy VOD on one server.
 ## Cleanup check — `cleancheck.sh`
 
 Read-only check run on each server by the 3-hourly monitoring: `ssh root@HOST 'bash -s' < cleancheck.sh`. Reports ffmpeg running twice for a stream, ffmpeg neither fanout-supervised nor under a PHP monitor, stream files without a process, stale stream files, PHP CLI over an hour, zombies, tmpfs and tmp use, RAM and load. Prints stream ids and counts only, never source URLs or credentials.
+
+## TMDB fill — `tmdb_fill.php`, `tmdb-fill.conf`
+
+Fills the TMDB information the Odin sync leaves empty, with the panel's own TMDB client and match threshold (`percentage_match`), on MAIN.
+- Movies with no `tmdb_id`: plot, cast, director, genre, country, runtime, rating, backdrop and trailer. The movie's name, logo and an existing poster are kept.
+- Series missing a TMDB id, plot or trailer: only empty fields are filled; title and cover are kept (the sync matches series by title + category).
+- An `IT - ` tag is dropped before searching; such titles are searched and described in Italian first, then in English.
+- A second check rejects a match whose title is not close to ours or lacks a number our title has (sequels), so "Terminator 2" never takes the first film's data.
+- Rows with no match are listed in `nomatch-movies.txt` / `nomatch-series.txt` and skipped on later runs; matched rows carry a `tmdb_id` and are not selected again, so a run can be stopped and resumed.
+- Run by hand: `/home/xc_vm/bin/php/bin/php /root/tmdb-fill/tmdb_fill.php` (dry run), `--apply`, `--only=movies|series`, `--limit=N`, `--from=ID`. Log: `/root/tmdb-fill/fill.log`.
+- Install: copy `tmdb_fill.php` to `/root/tmdb-fill/` and `tmdb-fill.conf` to `/etc/systemd/system/xcdm-odin-sync.service.d/`, then `systemctl daemon-reload`: the fill then runs after each daily sync.
+
+## MAIN helpers — `xcdm_rpc.php`, `xcdm_bump.php`, `xcdm_push.php`, `xcdm_setting.php`, `rebuild_lb_package.py`
+
+Kept in `/root` on MAIN, run with `/home/xc_vm/bin/php/bin/php` (or `python3`):
+- `xcdm_rpc.php start|stop <stream_id> <server_id>`: start or stop a stream on a node through the signed cluster transport, as the panel does.
+- `xcdm_bump.php <stream_ids>`: mark streams changed so the node replicas pick up their new rows.
+- `xcdm_push.php <server_ids>`: push the replica to nodes now.
+- `xcdm_setting.php <key> <value>`: set one `settings` column the way a panel save does (row, settings cache, replica ETag bump).
+- `rebuild_lb_package.py`: rebuild `bin/install/loadbalancer.tar.gz` from MAIN's current tree, as the installer does; run after each hotfix so new load balancers get the same version.
+
+## Load balancer tools — `segclean.sh`, `ramwatch.sh`
+
+Kept in `/root` on each load balancer:
+- `segclean.sh`: lists segment files older than 15 minutes that their channel's current playlist no longer lists (dry run); `segclean.sh apply` deletes them.
+- `ramwatch.sh`: read-only RAM recorder, one line every 5 minutes to `/root/ramwatch.log` (start with `nohup /root/ramwatch.sh &`).
