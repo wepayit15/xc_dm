@@ -1328,8 +1328,17 @@ function getItems(
 		}
 		$rRows = [];
 	}
+	// XC_DM v075: a live channel's number is its place in the full channel list
+	// (as "All" and channelNumber() count it), not its place in the list shown:
+	// numbering by position started every category, favourites and search list
+	// at 1, so a channel's number changed with the list and did not match the
+	// number typed on the remote to zap to it.
+	$rFullNumbers = [];
+	if (array_intersect(["live", "created_live"], $rTypes) && 0 < count($rRows)) {
+		$rFullNumbers = fullChannelNumbers();
+	}
 	foreach ($rRows as $rStream) {
-		$rStream["snumber"] = $rKey;
+		$rStream["snumber"] = $rFullNumbers[(int) $rStream["id"]] ?? $rKey;
 		$rStream["number"] = $rStream["snumber"];
 		$rStreamCategories = json_decode($rStream["category_id"], true);
 
@@ -2175,6 +2184,24 @@ function getStations(string $rPlayer, $rCategoryID = null, $rFav = null, $rOrder
  * "play_channel" event looks a channel up by. Null when the device's list
  * does not hold the stream.
  */
+/**
+ * XC_DM v075: stream id => its number in the line's full live list (1-based),
+ * the list "All" shows and channelNumber() counts in. Read once per request.
+ *
+ * @return array<int, int>
+ */
+function fullChannelNumbers(): array {
+	static $rNumbers = null;
+	if ($rNumbers === null) {
+		$rIDs = getItems(["live", "created_live"], null, null, null, null, null, 0, 0, null, true);
+		$rNumbers = [];
+		foreach (is_array($rIDs) ? $rIDs : [] as $rPos => $rID) {
+			$rNumbers[(int) $rID] = $rPos + 1;
+		}
+	}
+	return $rNumbers;
+}
+
 function channelNumber(int $rStreamID): ?int {
 	global $rCategories;
 	// The watchdog request (get_events) does not load the categories; getItems needs them.

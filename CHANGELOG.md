@@ -15,6 +15,10 @@ Versions are listed newest first.
 
 ---
 
+## v075 (2026-12-26)
+
+- **MAG / Smart STB portal: channel numbers from the full list.** The portal numbered live channels by their position in the list shown (`getItems`), so every category, the favourites and a search started again at 1, a channel's number changed with the list it was opened from, and the number shown in a category did not match the number typed on the remote to zap to it (`channelNumber()`, which counts in the full list). A live channel now carries its number in the line's full live list (the list "All" shows, the same one `channelNumber()` uses, category template included) in every list; the order of a list is unchanged. The full list's ids are read once per request. VOD, series and radio lists are unchanged.
+
 ## v074 (2026-12-26)
 
 Two admin and catch-up fixes.
