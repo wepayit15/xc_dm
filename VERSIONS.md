@@ -3,17 +3,18 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v074 (installed on all servers since 2026-12-26).
+- **Current:** v075 (installed on all servers since 2026-12-26).
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v074** **(current)** | 2026-12-26 | [`5ac422e6`](https://github.com/wepayit15/xc_dm/tree/5ac422e6) | Server page Online Streams sorts by every column (Clients by viewer count); catch-up minute files rotate only between source segments. |
+| **v075** **(current)** | 2026-12-26 | [`1f32665d`](https://github.com/wepayit15/xc_dm/tree/1f32665d) | MAG / Smart STB portal: live channels keep their full-list number in every category, favourites and search. |
+| **v074** | 2026-12-26 | [`5ac422e6`](https://github.com/wepayit15/xc_dm/tree/5ac422e6) | Server page Online Streams sorts by every column (Clients by viewer count); catch-up minute files rotate only between source segments. |
 | **v073** | 2026-12-25 | [`7e475776`](https://github.com/wepayit15/xc_dm/tree/7e475776) | Fanout open-1.2.2: clears old segments before supervised restarts; restarts encoders whose HLS playlist is frozen while data flows. |
 | **v072** | 2026-12-24 | [`ff412b66`](https://github.com/wepayit15/xc_dm/tree/ff412b66) | Searchable category filter (Select2) on the admin list pages. |
 | **v071** | 2026-12-23 | [`5ebf2f67`](https://github.com/wepayit15/xc_dm/tree/5ebf2f67) | Open agent 0.2.8: the 5-minute stream resync reads held records once per walk, so new and edited channels reach a node with ~183k VOD records again. |
