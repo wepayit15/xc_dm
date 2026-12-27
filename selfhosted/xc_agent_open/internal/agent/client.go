@@ -26,7 +26,7 @@ const Proto = 1
 var AgentName = "xc_agent/" + Version
 
 // Version is the open agent's version, reported at hello as agent_version.
-var Version = "open-0.2.8"
+var Version = "open-0.2.9"
 
 // Denial is a panel-signed refusal (`den`).
 type Denial struct {
@@ -35,7 +35,15 @@ type Denial struct {
 	Doc    map[string]any
 }
 
-func (d *Denial) Error() string { return fmt.Sprintf("MAIN refused (%d %s)", d.Status, d.Reason) }
+func (d *Denial) Error() string {
+	// MAIN's detail (the refused check, e.g. why a token is "expired") is in
+	// the signed denial: logging it shows the cause the next time a node is
+	// refused (2026-12-26: DE 2's token 419 refused with no recorded reason).
+	if det, ok := d.Doc["detail"].(string); ok && det != "" {
+		return fmt.Sprintf("MAIN refused (%d %s: %s)", d.Status, d.Reason, det)
+	}
+	return fmt.Sprintf("MAIN refused (%d %s)", d.Status, d.Reason)
+}
 
 // TransportError is anything MAIN did not answer with a signed reply.
 type TransportError struct{ Err string }

@@ -36,6 +36,7 @@ func validConnUUID(u string) bool {
 }
 
 const touchEvery = 10 * time.Second
+
 // fanoutGrace: a pid-0 viewer the fanout has not reported yet is left this
 // long: its X-Accel hand-over to the fanout only comes once the stream has
 // started, and a slow on-demand start takes several seconds (open-0.2.4: 20 s

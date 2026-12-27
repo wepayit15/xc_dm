@@ -141,6 +141,18 @@ func (s *State) epoch(n int64) *Epoch {
 	return nil
 }
 
+// takeEpoch makes a new token current (caller holds mu). A re-keyed token
+// replaces every epoch held, whatever its number; a refreshed one joins the
+// two newest. Either way the current epoch is one the state holds.
+func (s *State) takeEpoch(e Epoch, rekeyed bool) {
+	if rekeyed {
+		s.Epochs = []Epoch{e}
+	} else {
+		s.keep(e)
+	}
+	s.Current = e.Epoch
+}
+
 // keep adds an epoch and keeps at most the two newest.
 func (s *State) keep(e Epoch) {
 	out := []Epoch{e}

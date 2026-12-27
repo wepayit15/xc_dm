@@ -292,7 +292,7 @@ func (a *Agent) session() (*Session, error) {
 	defer a.S.mu.Unlock()
 	e := a.S.epoch(a.S.Current)
 	if e == nil {
-		return nil, errors.New("no token")
+		return nil, errNoToken
 	}
 	t, err := hex.DecodeString(e.T)
 	if err != nil {
@@ -364,10 +364,19 @@ func (a *Agent) adopt(doc map[string]any) {
 			}
 			if len(urls) > 0 {
 				a.S.MainURLs = urls
+				// The plain-HTTP fallback is the policy's plain URLs: a URL MAIN
+				// no longer lists (an old MAIN, dropped with cluster:endpoint)
+				// leaves it, so a re-key never reaches a stand-by panel that
+				// still answers (2026-12-26). A policy with no plain URL
+				// (https_required) keeps those known, the way back over HTTP.
+				var plain []string
 				for _, u := range urls {
-					if strings.HasPrefix(u, "http://") && !contains(a.S.PlainURLs, u) {
-						a.S.PlainURLs = append(a.S.PlainURLs, u)
+					if strings.HasPrefix(u, "http://") {
+						plain = append(plain, u)
 					}
+				}
+				if len(plain) > 0 {
+					a.S.PlainURLs = plain
 				}
 			}
 			a.S.PolicyVer = ver
@@ -433,7 +442,15 @@ func stopping(err error) bool {
 	return false
 }
 
+// errNoToken: the state names no token the agent holds. Only a re-key gets
+// out of it: without a token no request reaches MAIN, so no TOKEN_EXPIRED
+// would ever come back to start one (2026-12-26: DE 2 sat 10 hours so).
+var errNoToken = errors.New("no token")
+
 func needsRekey(err error) bool {
+	if errors.Is(err, errNoToken) {
+		return true
+	}
 	var d *Denial
 	return errors.As(err, &d) && (d.Reason == "TOKEN_EXPIRED" || d.Reason == "LICENCE_INVALID")
 }
@@ -446,10 +463,15 @@ func (a *Agent) refresh() error {
 	if err != nil {
 		return err
 	}
-	return a.takeToken(doc, ephSk)
+	return a.takeToken(doc, ephSk, false)
 }
 
-func (a *Agent) takeToken(doc map[string]any, ephSk []byte) error {
+// takeToken opens a token reply and makes it current. A re-key's token
+// replaces every epoch held (as MAIN drops all the node's other epochs on a
+// re-key), whatever its number: keep() alone ranks by number, so a re-keyed
+// epoch lower than those held (a MAIN whose count is behind) was dropped while
+// becoming current, leaving the agent with no token.
+func (a *Agent) takeToken(doc map[string]any, ephSk []byte, rekeyed bool) error {
 	sealed, ok := b64dec(doc["token_sealed"])
 	if !ok {
 		return errors.New("no token in reply")
@@ -463,8 +485,7 @@ func (a *Agent) takeToken(doc map[string]any, ephSk []byte) error {
 		return errors.New("token names another server")
 	}
 	a.S.mu.Lock()
-	a.S.keep(Epoch{Epoch: td.Epoch, T: hex.EncodeToString(t), Nbf: td.Nbf, Exp: td.Exp, RefreshAt: td.RefreshAt})
-	a.S.Current = td.Epoch
+	a.S.takeEpoch(Epoch{Epoch: td.Epoch, T: hex.EncodeToString(t), Nbf: td.Nbf, Exp: td.Exp, RefreshAt: td.RefreshAt}, rekeyed)
 	a.S.Gen = td.Gen
 	if lm, ok := doc["lease"].(map[string]any); ok {
 		l := &Lease{}
@@ -502,7 +523,7 @@ func (a *Agent) rekey() error {
 		return err
 	}
 	log.Printf("re-keyed")
-	return a.takeToken(doc, ephSk)
+	return a.takeToken(doc, ephSk, true)
 }
 
 func (a *Agent) hello() error {

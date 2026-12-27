@@ -15,6 +15,15 @@ Versions are listed newest first.
 
 ---
 
+## v076 (2026-12-27)
+
+Cluster agent `open-0.2.9`: a node can no longer be left without a token.
+- **A re-keyed token is kept whatever its number.** The agent kept its two highest-numbered epochs (`keep()`); a re-key answered with an epoch lower than those held (from a MAIN whose count was behind: on 26 Dec the old MAIN, still listed as a fallback, answered DE 2's re-key with epoch 308 while it held 419 and 418) was dropped while it became current. The agent then held no token, sent nothing to MAIN, so no `TOKEN_EXPIRED` came back to start another re-key, and a restart did not help (the state is on disk): DE 2 stayed offline for 10 hours. A re-key's token now replaces every epoch held, as MAIN drops all the node's other epochs on a re-key (`State.takeEpoch`); a refresh still keeps the two newest.
+- **No token starts a re-key.** `session()` returns `errNoToken`, which `needsRekey()` treats as `TOKEN_EXPIRED`: the agent re-keys at once instead of retrying forever.
+- **The plain-HTTP fallback follows the policy.** The agent only ever added MAIN's plain-HTTP URLs to `plain_urls`, which the re-key dials after `main_urls`, so a MAIN address dropped from the policy (`cluster:endpoint drop`) stayed reachable from it for good. It is now the policy's plain URLs; a policy with none (`https_required`) keeps those known.
+- **Refusals carry their reason.** The agent logs MAIN's `detail` with a denial, and MAIN's `TOKEN_EXPIRED` for an epoch it holds no live row of says `NO_EPOCH` (`ClusterApi`), so a refused token is no longer a refusal without a recorded cause.
+- Tests: a re-keyed lower epoch is kept and current; a refresh keeps the two newest; no token starts a re-key and a transport error does not; a denial shows MAIN's detail; the policy replaces the plain fallback and an HTTPS-only policy keeps it.
+
 ## v075 (2026-12-26)
 
 - **MAG / Smart STB portal: channel numbers from the full list.** The portal numbered live channels by their position in the list shown (`getItems`), so every category, the favourites and a search started again at 1, a channel's number changed with the list it was opened from, and the number shown in a category did not match the number typed on the remote to zap to it (`channelNumber()`, which counts in the full list). A live channel now carries its number in the line's full live list (the list "All" shows, the same one `channelNumber()` uses, category template included) in every list; the order of a list is unchanged. The full list's ids are read once per request. VOD, series and radio lists are unchanged.

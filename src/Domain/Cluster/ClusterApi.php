@@ -157,7 +157,9 @@ final class ClusterApi {
 			return self::refusal($rCrypto, $rE->reason(), $rNode, $rH, true);
 		}
 		if (!$rKeys instanceof SessionKeys) {
-			return self::deny($rCrypto, $rH, 401, 'TOKEN_EXPIRED');
+			// No live epoch row for the epoch named: the detail tells the agent's
+			// log this case from a refusal of the token itself.
+			return self::deny($rCrypto, $rH, 401, 'TOKEN_EXPIRED', ['detail' => 'NO_EPOCH']);
 		}
 		// The extension-sealed record names its server and epoch: a row that
 		// pairs it with another (an epoch row moved to another node or number)
