@@ -52,7 +52,7 @@ class ResellerAPI {
 	 * @return array Action result.
 	 */
 	public static function processData(string $rType, array $rData) {
-		$rArray = ['line' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'username', 'password', 'member_id', 'package', 'contact', 'telegram', 'reseller_notes', 'allowed_ips', 'allowed_ua', 'bypass_ua', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'mag' => ['ua_policy_present', 'lock_user_agent', 'allowed_user_agents', 'edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'parent_password', 'sn', 'stb_type', 'image_version', 'hw_version', 'device_id', 'device_id2', 'ver', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'enigma' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'modem_mac', 'local_ip', 'enigma_version', 'cpu', 'lversion', 'token', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'user' => ['edit', 'username', 'password', 'owner_id', 'email', 'reseller_dns', 'notes', 'member_group_id'], 'ticket' => ['edit', 'message', 'title', 'respond'], 'profile' => ['email', 'password', 'api_key', 'reseller_dns', 'theme', 'hue', 'timezone', 'lang']];
+		$rArray = ['line' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'username', 'password', 'member_id', 'package', 'contact', 'telegram', 'reseller_notes', 'allowed_ips', 'allowed_ua', 'bypass_ua', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'mag' => ['ua_policy_present', 'lock_user_agent', 'allowed_user_agents', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'parent_password', 'sn', 'stb_type', 'image_version', 'hw_version', 'device_id', 'device_id2', 'ver', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'enigma' => ['edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'modem_mac', 'local_ip', 'enigma_version', 'cpu', 'lversion', 'token', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'user' => ['edit', 'username', 'password', 'owner_id', 'email', 'reseller_dns', 'notes', 'member_group_id'], 'ticket' => ['edit', 'message', 'title', 'respond'], 'profile' => ['email', 'password', 'api_key', 'reseller_dns', 'theme', 'hue', 'timezone', 'lang']];
 
 		foreach ($rData as $rKey => $rValue) {
 			if (!in_array($rKey, $rArray[$rType])) {
@@ -223,6 +223,42 @@ class ResellerAPI {
 	}
 
 	/**
+	 * A reseller's new username/password for a MAG or Enigma device's line, on
+	 * edit, under the group's "Change usernames" / "Change passwords", with the
+	 * checks a line has (processLine): the group's minimum length, a character
+	 * the playback addresses can carry (LineService::credentialAllowed) and a
+	 * username no other line has. An empty or unchanged field keeps the line's.
+	 * The device logs in by its MAC, so new credentials do not log it out.
+	 *
+	 * @param array $rUserArray The device's line (changed in place).
+	 * @param array $rData      Submitted data (`username`, `password`).
+	 * @return array|null A status payload to return, or null when applied.
+	 */
+	private static function deviceCredentials(array &$rUserArray, array $rData): ?array {
+		if (!isset($rUserArray['id'])) {
+			return null;
+		}
+		$rUser = trim((string) ($rData['username'] ?? ''));
+		$rPass = trim((string) ($rData['password'] ?? ''));
+		if (!empty(self::$rPermissions['allow_change_username']) && $rUser !== '' && $rUser !== (string) $rUserArray['username']) {
+			if (strlen($rUser) < (int) self::$rPermissions['minimum_username_length'] || !LineService::credentialAllowed($rUser, (string) $rUserArray['username'])) {
+				return ['status' => STATUS_INVALID_USERNAME, 'data' => $rData];
+			}
+			if (QueryHelper::checkExists('lines', 'username', $rUser, 'id', $rUserArray['id'])) {
+				return ['status' => STATUS_EXISTS_USERNAME, 'data' => $rData];
+			}
+			$rUserArray['username'] = $rUser;
+		}
+		if (!empty(self::$rPermissions['allow_change_password']) && $rPass !== '' && $rPass !== (string) $rUserArray['password']) {
+			if (strlen($rPass) < (int) self::$rPermissions['minimum_password_length'] || !LineService::credentialAllowed($rPass, (string) $rUserArray['password'])) {
+				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
+			}
+			$rUserArray['password'] = $rPass;
+		}
+		return null;
+	}
+
+	/**
 	 * The save of processMAG().
 	 *
 	 * @param array $rData Submitted MAG/line data.
@@ -268,6 +304,9 @@ class ResellerAPI {
 
 			$rUserArray['is_mag'] = 1;
 			$rUserArray['is_e2'] = 0;
+			if (($rDenied = self::deviceCredentials($rUserArray, $rData)) !== null) {
+				return $rDenied;
+			}
 			$rExpDate = $rUserArray['exp_date'] ?? null;
 			$rOriginalLine = $rUserArray;
 			$rGenTrials = LineService::canGenerateTrials(self::$rUserInfo['id']);
@@ -618,6 +657,9 @@ class ResellerAPI {
 
 			$rUserArray['is_mag'] = 0;
 			$rUserArray['is_e2'] = 1;
+			if (($rDenied = self::deviceCredentials($rUserArray, $rData)) !== null) {
+				return $rDenied;
+			}
 			$rExpDate = $rUserArray['exp_date'] ?? null;
 			$rOriginalLine = $rUserArray;
 			$rGenTrials = LineService::canGenerateTrials(self::$rUserInfo['id']);

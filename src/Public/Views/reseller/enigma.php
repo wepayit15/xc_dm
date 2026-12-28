@@ -75,6 +75,10 @@ $rStatusMessages = [
     STATUS_NO_BOUQUETS          => $language::get('renewal_no_bouquets'),
     STATUS_INVALID_MAC          => 'Please enter a valid MAC address.',
     STATUS_EXISTS_MAC           => 'The MAC address you entered is already in use.',
+    // The line's username/password, changed under the group's permissions.
+    STATUS_INVALID_USERNAME     => $language::get('line_username_rule', ['{num}' => (string) intval($rPermissions['minimum_username_length'])]),
+    STATUS_INVALID_PASSWORD     => $language::get('line_password_rule', ['{num}' => (string) intval($rPermissions['minimum_password_length'])]),
+    STATUS_EXISTS_USERNAME      => 'The username you selected already exists. Please use another.',
 ];
 ?>
 
@@ -249,11 +253,19 @@ $rStatusMessages = [
                             <div class="row mb-6">
                                 <div class="col-md-6">
                                     <label class="form-label" for="username">Line Username</label>
+                                    <?php if (!empty($rPermissions['allow_change_username'])): ?>
+                                    <input type="text" class="form-control" id="username" name="username" maxlength="255" value="<?= htmlspecialchars((string) $rLine['username'], ENT_QUOTES); ?>">
+                                    <?php else: ?>
                                     <input type="text" readonly class="form-control sticky" id="username" value="<?= htmlspecialchars((string) $rLine['username'], ENT_QUOTES); ?>">
+                                    <?php endif; ?>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label" for="password">Line Password</label>
+                                    <?php if (!empty($rPermissions['allow_change_password'])): ?>
+                                    <input type="text" class="form-control" id="password" name="password" maxlength="255" value="<?= htmlspecialchars((string) $rLine['password'], ENT_QUOTES); ?>">
+                                    <?php else: ?>
                                     <input type="text" readonly class="form-control sticky" id="password" value="<?= htmlspecialchars((string) $rLine['password'], ENT_QUOTES); ?>">
+                                    <?php endif; ?>
                                 </div>
                             </div>
                             <div class="row mb-6">
