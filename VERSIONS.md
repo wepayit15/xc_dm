@@ -3,17 +3,18 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v078 (installed on all servers since 2026-12-28).
+- **Current:** v079 (installed on all servers since 2026-12-28).
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v078** **(current)** | 2026-12-28 | [`539ed755`](https://github.com/wepayit15/xc_dm/tree/539ed755) | Added dates in Manage Movies, Episodes and Series (sortable), series "Last Updated"; the Odin sync keeps Odin's added dates. |
+| **v079** **(current)** | 2026-12-28 | [`ed687a52`](https://github.com/wepayit15/xc_dm/tree/ed687a52) | The movie, episode and series list dates show the day only. |
+| **v078** | 2026-12-28 | [`539ed755`](https://github.com/wepayit15/xc_dm/tree/539ed755) | Added dates in Manage Movies, Episodes and Series (sortable), series "Last Updated"; the Odin sync keeps Odin's added dates. |
 | **v077** | 2026-12-28 | [`1a55185a`](https://github.com/wepayit15/xc_dm/tree/1a55185a) | Resellers can change a MAG or Enigma device's line username and password, under the group's permissions and line checks. |
 | **v076** | 2026-12-27 | [`78af8a1d`](https://github.com/wepayit15/xc_dm/tree/78af8a1d) | Cluster agent open-0.2.9: a re-keyed token is kept whatever its number, no token starts a re-key, the plain-HTTP fallback follows the policy; MAIN names NO_EPOCH refusals. |
 | **v075** | 2026-12-26 | [`1f32665d`](https://github.com/wepayit15/xc_dm/tree/1f32665d) | MAG / Smart STB portal: live channels keep their full-list number in every category, favourites and search. |
