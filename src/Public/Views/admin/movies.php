@@ -86,6 +86,7 @@ $rCanPlayer = Authorization::check('adv', 'player');
                     <th><?= $language::get('connections'); ?></th>
                     <th><?= $language::get('status'); ?></th>
                     <th>TMDB</th>
+                    <th><?= $language::get('added'); ?></th>
                     <th><?= $language::get('actions'); ?></th>
                     <th><?= $language::get('player'); ?></th>
                     <th><?= $language::get('stream_info'); ?></th>
@@ -267,6 +268,13 @@ LayoutRenderer::renderFooter('admin');
                     className: 'text-center',
                     render: function(d) {
                         return d ? '<i class="icon-base ti tabler-circle-check text-success"></i>' : '<i class="icon-base ti tabler-circle-minus text-body-secondary"></i>';
+                    }
+                },
+                {
+                    data: 'added',
+                    className: 'text-nowrap',
+                    render: function(d) {
+                        return d ? esc(d) : '<small class="text-body-secondary">—</small>';
                     }
                 },
                 {

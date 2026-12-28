@@ -99,6 +99,68 @@ function parseM3u(string $rBody): array {
 	return $rOut;
 }
 
+/** Odin's own ID of a movie or episode, from its play URL (/movie|series/u/p/ID.ext). */
+function odinId(string $rUrl): int {
+	return preg_match('#/(\d+)\.[A-Za-z0-9]+$#', (string) parse_url($rUrl, PHP_URL_PATH), $m) ? (int) $m[1] : 0;
+}
+
+/**
+ * Odin's "added" time of the day's new movies, by Odin ID: one get_vod_info each,
+ * at most `added_lookups` (default 300). A movie it can't get keeps the sync time.
+ */
+function odinMovieAdded(array $rNew, string $rQuery): array {
+	global $rCfg;
+	$rOut = [];
+	$rMax = (int) ($rCfg['added_lookups'] ?? 300);
+	if (count($rNew) > $rMax) {
+		say(sprintf('movies: %d new, more than %d: Odin added dates not looked up', count($rNew), $rMax));
+		return $rOut;
+	}
+	foreach ($rNew as $i) {
+		$rId = odinId($i['url']);
+		if ($rId && ($rBody = fetch($rCfg['host'] . '/player_api.php?' . $rQuery . '&action=get_vod_info&vod_id=' . $rId, 30))) {
+			$rAdded = (int) ((json_decode($rBody, true) ?: [])['movie_data']['added'] ?? 0);
+			if ($rAdded > 0) {
+				$rOut[$rId] = $rAdded;
+			}
+		}
+	}
+	return $rOut;
+}
+
+/**
+ * Odin's "added" time of the day's new episodes, by Odin episode ID: one
+ * get_series_info per series that has new episodes, at most `added_lookups`.
+ * $rApi is get_series by lower-case name.
+ */
+function odinEpisodeAdded(array $rNew, array $rApi, string $rQuery): array {
+	global $rCfg;
+	$rOut = [];
+	$rSeries = [];
+	foreach ($rNew as $i) {
+		$rSid = (int) ($rApi[mb_strtolower($i['title'])]['series_id'] ?? 0);
+		if ($rSid) {
+			$rSeries[$rSid] = true;
+		}
+	}
+	$rMax = (int) ($rCfg['added_lookups'] ?? 300);
+	if (count($rSeries) > $rMax) {
+		say(sprintf('series: %d series with new episodes, more than %d: Odin added dates not looked up', count($rSeries), $rMax));
+		return $rOut;
+	}
+	foreach (array_keys($rSeries) as $rSid) {
+		$rBody = fetch($rCfg['host'] . '/player_api.php?' . $rQuery . '&action=get_series_info&series_id=' . $rSid, 60);
+		foreach ((($rBody ? json_decode($rBody, true) : null)['episodes'] ?? []) as $rSeason) {
+			foreach ((array) $rSeason as $e) {
+				if ((int) ($e['id'] ?? 0) && (int) ($e['added'] ?? 0) > 0) {
+					$rOut[(int) $e['id']] = (int) $e['added'];
+				}
+			}
+		}
+	}
+	return $rOut;
+}
+
 function ext(string $rUrl, string $rDefault): string {
 	$e = strtolower(pathinfo(parse_url($rUrl, PHP_URL_PATH) ?: '', PATHINFO_EXTENSION));
 	return $e !== '' ? $e : $rDefault;
@@ -201,12 +263,13 @@ function syncMovies(): void {
 		$bMovies = bouquetId('MOVIES');
 		$bAdult = bouquetId('ADULT MOVIES');
 		$toMovies = $toAdult = [];
+		$odinAdded = $new ? odinMovieAdded($new, 'username=' . urlencode($c['user']) . '&password=' . urlencode($c['pass'])) : [];
 		foreach ($new as $h => $i) {
 			$cid = category('movie', $i['group'] ?: 'OTHERS');
 			$year = preg_match('/\((19|20)\d{2}\)/', $i['name'], $ym) ? (int) trim($ym[0], '()') : null;
 			$props = ['name' => $i['name'], 'o_name' => $i['name'], 'cover_big' => $i['logo'], 'movie_image' => $i['logo'], 'release_date' => $year ? (string) $year : '', 'plot' => '', 'cast' => '', 'director' => '', 'genre' => '', 'duration_secs' => 0, 'duration' => '', 'rating' => 0, 'backdrop_path' => [], 'youtube_trailer' => ''];
 			$db->query('INSERT INTO `streams`(`type`, `category_id`, `stream_display_name`, `stream_source`, `import_source_hash`, `stream_icon`, `movie_properties`, `read_native`, `target_container`, `order`, `added`, `direct_source`, `direct_proxy`, `movie_symlink`, `year`) VALUES(2, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1, 1, 0, ?);',
-				json_encode([$cid]), $i['name'], json_encode([$i['url']], JSON_UNESCAPED_SLASHES), $h, $i['logo'], json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ext($i['url'], 'mp4'), ++$order, time(), $year);
+				json_encode([$cid]), $i['name'], json_encode([$i['url']], JSON_UNESCAPED_SLASHES), $h, $i['logo'], json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ext($i['url'], 'mp4'), ++$order, $odinAdded[odinId($i['url'])] ?? time(), $year);
 			$id = (int) $db->last_insert_id();
 			$db->query('INSERT INTO `streams_servers`(`stream_id`, `server_id`, `parent_id`, `on_demand`) VALUES(?, ?, NULL, 0);', $id, $rSid);
 			$added[] = $id;
@@ -277,9 +340,11 @@ function syncSeries(): void {
 				$cid = (int) ((json_decode($r['category_id'] ?: '[]', true) ?: [0])[0] ?? 0);
 				$here[mb_strtolower(trim($r['title'])) . '|' . $cid] = (int) $r['id'];
 			}
+			$odinAdded = odinEpisodeAdded($new, $api, $q);
 			$db->query('SELECT IFNULL(MAX(`order`), 0) AS m FROM `streams`;');
 			$order = (int) $db->get_row()['m'];
 			foreach ($new as $h => $i) {
+				$epAdded = $odinAdded[odinId($i['url'])] ?? time();
 				$cid = category('series', $i['group'] ?: 'OTHERS');
 				$key = mb_strtolower($i['title']) . '|' . $cid;
 				if (!isset($here[$key])) {
@@ -287,7 +352,7 @@ function syncSeries(): void {
 					$cover = ($o['cover'] ?? '') ?: $i['logo'];
 					$bd = $o['backdrop_path'] ?? [];
 					$db->query('INSERT INTO `streams_series`(`title`, `category_id`, `cover`, `cover_big`, `genre`, `plot`, `cast`, `rating`, `director`, `release_date`, `last_modified`, `tmdb_id`, `seasons`, `episode_run_time`, `backdrop_path`, `youtube_trailer`, `tmdb_language`, `year`, `plex_uuid`, `similar`) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, "[]", ?, ?, ?, "en", ?, "", "[]");',
-						trim((string) ($o['name'] ?? '')) ?: $i['title'], json_encode([$cid]), $cover, $cover, $o['genre'] ?? '', $o['plot'] ?? '', $o['cast'] ?? '', (int) round((float) ($o['rating'] ?? 0)), $o['director'] ?? '', $o['releaseDate'] ?? '', time(), (int) ($o['episode_run_time'] ?? 0), json_encode(is_array($bd) ? $bd : [], JSON_UNESCAPED_SLASHES), $o['youtube_trailer'] ?? '', preg_match('/^(19|20)\d{2}/', (string) ($o['releaseDate'] ?? ''), $y) ? (int) $y[0] : null);
+						trim((string) ($o['name'] ?? '')) ?: $i['title'], json_encode([$cid]), $cover, $cover, $o['genre'] ?? '', $o['plot'] ?? '', $o['cast'] ?? '', (int) round((float) ($o['rating'] ?? 0)), $o['director'] ?? '', $o['releaseDate'] ?? '', 0, (int) ($o['episode_run_time'] ?? 0), json_encode(is_array($bd) ? $bd : [], JSON_UNESCAPED_SLASHES), $o['youtube_trailer'] ?? '', preg_match('/^(19|20)\d{2}/', (string) ($o['releaseDate'] ?? ''), $y) ? (int) $y[0] : null);
 					$here[$key] = (int) $db->last_insert_id();
 					$newSeriesIds[] = $here[$key];
 					$newSeries++;
@@ -295,11 +360,11 @@ function syncSeries(): void {
 				$seriesId = $here[$key];
 				$props = ['movie_image' => $i['logo'], 'cover_big' => $i['logo'], 'plot' => '', 'duration_secs' => 0, 'duration' => '', 'rating' => 0, 'season' => $i['season'], 'tmdb_id' => 0, 'release_date' => ''];
 				$db->query('INSERT INTO `streams`(`type`, `stream_display_name`, `stream_source`, `import_source_hash`, `movie_properties`, `read_native`, `target_container`, `order`, `added`, `direct_source`, `direct_proxy`, `movie_symlink`, `series_no`) VALUES(5, ?, ?, ?, ?, 0, ?, ?, ?, 1, 1, 0, ?);',
-					$i['name'], json_encode([$i['url']], JSON_UNESCAPED_SLASHES), $h, json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ext($i['url'], 'mp4'), ++$order, time(), $seriesId);
+					$i['name'], json_encode([$i['url']], JSON_UNESCAPED_SLASHES), $h, json_encode($props, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ext($i['url'], 'mp4'), ++$order, $epAdded, $seriesId);
 				$id = (int) $db->last_insert_id();
 				$db->query('INSERT INTO `streams_episodes`(`season_num`, `episode_num`, `series_id`, `stream_id`) VALUES(?, ?, ?, ?);', $i['season'], $i['ep'], $seriesId, $id);
 				$db->query('INSERT INTO `streams_servers`(`stream_id`, `server_id`, `parent_id`, `on_demand`) VALUES(?, ?, NULL, 0);', $id, $rSid);
-				$db->query('UPDATE `streams_series` SET `last_modified` = ? WHERE `id` = ?;', time(), $seriesId);
+				$db->query('UPDATE `streams_series` SET `last_modified` = GREATEST(`last_modified`, ?) WHERE `id` = ?;', $epAdded, $seriesId);
 				$added[] = $id;
 			}
 			$b = bouquetId('SERIES');

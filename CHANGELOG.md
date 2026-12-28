@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v078 (2026-12-28)
+
+- **Added dates in the VOD lists.** Manage Movies and Manage Episodes have an **Added** column (`streams.added`), and Manage Series one taken from its first episode (`first_added`, the earliest `added` of its episodes; no schema change). All three sort both ways on the server (`TableController` order maps moved by the new column). Manage Series' "Last Modified" column is labelled **Last Updated**.
+- **The Odin sync keeps Odin's added dates** (`selfhosted/ops/odin_sync.php`). A new movie gets the `added` of Odin's `get_vod_info`, a new episode that of Odin's `get_series_info` (one call per series with new episodes), matched by the Odin ID at the end of the play URL (`odinId`); either keeps the sync time when Odin does not give it, or when the day has more than `added_lookups` (default 300) to look up. A series' last update is its newest episode's date (`GREATEST(last_modified, added)`); a new series starts at 0 instead of the sync time.
+- **`selfhosted/ops/odin_added.php`**: sets movies' and episodes' `added` to Odin's, by Odin ID, from a TSV exported read-only from Odin's `streams`, and series' last update to their newest episode's. Dry run unless `--apply`.
+
 ## v077 (2026-12-28)
 
 - **Resellers can change a MAG or Enigma device's line username and password.** The reseller's MAG and Enigma forms showed them read-only and the save dropped them (`processData` did not pass `username`/`password` for `mag` and `enigma`, and `processMAG`/`processEnigma` only generated them for a new device), whatever the group allowed. On edit they are now taken under the group's "Change usernames" / "Change passwords" (`allow_change_username` / `allow_change_password`), with the checks a line has: the group's minimum length, a character the playback addresses can carry (`LineService::credentialAllowed`) and a username no other line holds (`ResellerAPI::deviceCredentials`). Without the permission the fields stay read-only and the line keeps its own; an empty field keeps it too. A new device still gets generated credentials. The device logs in by its MAC address.

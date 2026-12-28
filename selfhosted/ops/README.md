@@ -57,3 +57,9 @@ Kept in `/root` on each load balancer:
 ## Daily sync retries
 
 When Odin answers a playlist with nothing of the kind asked (no movie in the movie list, no series or live item in theirs), or does not answer, `odin_sync.php` fetches it again after `retry_minutes` (default 10), up to `retries` more times (default 3), both optional keys of `config.json`. Odin under its evening load answered the 17:00 movie list of 2026-12-28 without a movie; the list an hour later was whole. After the last try the section is left unchanged as before (no deletes from an empty list).
+
+## Odin's added dates
+
+`odin_sync.php` gives each new movie and episode the date Odin added it, not the sync time: one `get_vod_info` per new movie, one `get_series_info` per series that has new episodes, matched by the Odin ID at the end of the play URL. With more than `added_lookups` (default 300, optional key of `config.json`) to look up, or when Odin does not answer, the sync time is kept. A series' "last updated" is its newest episode's date.
+
+`odin_added.php FILE.tsv [--apply]` sets the dates of everything already here once, from a read-only export of Odin's `streams` (`SELECT type, id, added FROM streams WHERE type IN (2,5)`, tab-separated). Without `--apply` it only reports how many it would change.

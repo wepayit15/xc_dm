@@ -66,7 +66,8 @@ $rCanAddEpisode = Authorization::check('adv', 'add_episode');
                     <th><?= $language::get('episode_count'); ?></th>
                     <th>TMDB</th>
                     <th><?= $language::get('release_date'); ?></th>
-                    <th><?= $language::get('last_modified'); ?></th>
+                    <th><?= $language::get('added'); ?></th>
+                    <th><?= $language::get('last_updated'); ?></th>
                     <th><?= $language::get('actions'); ?></th>
                 </tr>
             </thead>
@@ -235,6 +236,13 @@ LayoutRenderer::renderFooter('admin');
                     className: 'text-nowrap',
                     render: function(d) {
                         return esc(d || '');
+                    }
+                },
+                {
+                    data: 'added',
+                    className: 'text-nowrap',
+                    render: function(d) {
+                        return d ? esc(d) : '<small class="text-body-secondary">—</small>';
                     }
                 },
                 {

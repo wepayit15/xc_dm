@@ -106,6 +106,7 @@ $rFilters = [1 => 'encoded', 2 => 'encoding', 3 => 'down', 4 => 'ready', 5 => 'd
                     <th><?= $language::get('server'); ?></th>
                     <th><?= $language::get('clients'); ?></th>
                     <th><?= $language::get('status'); ?></th>
+                    <th><?= $language::get('added'); ?></th>
                     <th><?= $language::get('actions'); ?></th>
                     <th><?= $language::get('player'); ?></th>
                     <th><?= $language::get('duration') ?: 'Duration'; ?></th>
@@ -346,6 +347,13 @@ LayoutRenderer::renderFooter('admin');
                     render: function(d) {
                         var s = STATUS[String(d)] || ['secondary', ''];
                         return '<span class="badge bg-label-' + s[0] + '" title="' + esc(s[1]) + '">' + esc(s[1]) + '</span>';
+                    }
+                },
+                {
+                    data: 'added',
+                    className: 'text-nowrap',
+                    render: function(d) {
+                        return d ? esc(d) : '<small class="text-body-secondary">—</small>';
                     }
                 },
                 {
