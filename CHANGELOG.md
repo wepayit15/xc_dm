@@ -15,6 +15,10 @@ Versions are listed newest first.
 
 ---
 
+## v079 (2026-12-28)
+
+- **The VOD lists' dates show the day only.** Manage Movies' and Manage Episodes' **Added** and Manage Series' **Added** and **Last Updated** are in the panel's date format (`date_format`) instead of date and time. Last Updated was the browser's local date and time (`toLocaleString`); the server now sends it formatted (`last_updated`), like Release date. Sorting is unchanged (by the stored time).
+
 ## v078 (2026-12-28)
 
 - **Added dates in the VOD lists.** Manage Movies and Manage Episodes have an **Added** column (`streams.added`), and Manage Series one taken from its first episode (`first_added`, the earliest `added` of its episodes; no schema change). All three sort both ways on the server (`TableController` order maps moved by the new column). Manage Series' "Last Modified" column is labelled **Last Updated**.

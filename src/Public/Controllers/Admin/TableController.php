@@ -1817,7 +1817,7 @@ class TableController extends BaseAdminController {
 							"clients"        => (int) $rRow["clients"],
 							"status"         => $rActualStatus,
 							"tmdb"           => (isset($rProperties["kinopoisk_url"]) && (string) $rProperties["kinopoisk_url"] !== ''),
-							"added"          => (0 < (int) $rRow["added"]) ? date($rSettings["datetime_format"], (int) $rRow["added"]) : null,
+							"added"          => (0 < (int) $rRow["added"]) ? date($rSettings["date_format"], (int) $rRow["added"]) : null,
 							"notes"          => !empty($rRow["notes"]) ? $rRow["notes"] : null,
 							"target_container" => $rRow["target_container"] ?? null,
 							"info"           => $rInfo,
@@ -3639,8 +3639,9 @@ class TableController extends BaseAdminController {
 							"episode_count" => (int) $rRow["episode_count"],
 							"tmdb"          => (0 < (int) $rRow["tmdb_id"]),
 							"release_date"  => $rRow["release_date"] ? date($rSettings["date_format"], strtotime($rRow["release_date"])) : null,
-							"added"         => (0 < (int) $rRow["first_added"]) ? date($rSettings["datetime_format"], (int) $rRow["first_added"]) : null,
+							"added"         => (0 < (int) $rRow["first_added"]) ? date($rSettings["date_format"], (int) $rRow["first_added"]) : null,
 							"last_modified" => (int) $rRow["last_modified"],
+							"last_updated"  => (0 < (int) $rRow["last_modified"]) ? date($rSettings["date_format"], (int) $rRow["last_modified"]) : null,
 						];
 					}
 				}
@@ -3869,7 +3870,7 @@ class TableController extends BaseAdminController {
 							"server_offline"   => empty($rServers[$rRow["server_id"]]["server_online"]),
 							"clients"          => (int) $rRow["clients"],
 							"status"           => $rActualStatus,
-							"added"            => (0 < (int) $rRow["added"]) ? date($rSettings["datetime_format"], (int) $rRow["added"]) : null,
+							"added"            => (0 < (int) $rRow["added"]) ? date($rSettings["date_format"], (int) $rRow["added"]) : null,
 							"notes"            => !empty($rRow["notes"]) ? $rRow["notes"] : null,
 							"target_container" => $rRow["target_container"] ?? null,
 							"duration"         => $rDurationText,

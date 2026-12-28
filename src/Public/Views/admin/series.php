@@ -101,9 +101,6 @@ LayoutRenderer::renderFooter('admin');
             d.textContent = (s == null ? '' : String(s));
             return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         };
-        var fmtDate = function(ts) {
-            return ts ? new Date(ts * 1000).toLocaleString() : '';
-        };
         var canEditSeries = <?= $rCanEditSeries ? 'true' : 'false'; ?>;
         var canEpisodes = <?= $rCanEpisodes ? 'true' : 'false'; ?>;
         var canAddEpisode = <?= $rCanAddEpisode ? 'true' : 'false'; ?>;
@@ -248,8 +245,8 @@ LayoutRenderer::renderFooter('admin');
                 {
                     data: 'last_modified',
                     className: 'text-nowrap',
-                    render: function(d) {
-                        return d ? esc(fmtDate(d)) : lang.never;
+                    render: function(d, t, row) {
+                        return row.last_updated ? esc(row.last_updated) : lang.never;
                     }
                 },
                 {
