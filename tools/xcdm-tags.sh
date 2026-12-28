@@ -76,5 +76,7 @@ git tag -f -a v073 7e47577604d20952293c842dc2f3cf472233f299 -m "XC_DM v073 (see 
 git tag -f -a v074 5ac422e6039039e5a6faf57ab61d63e77e8c0a72 -m "XC_DM v074 (see VERSIONS.md and CHANGELOG.md)"
 git tag -f -a v075 1f32665d5d85f9a04be826338f2cd746e87e7bad -m "XC_DM v075 (see VERSIONS.md and CHANGELOG.md)"
 git tag -f -a v076 78af8a1d9e9b80a1cebd75a23da5f58b7a1ec511 -m "XC_DM v076 (see VERSIONS.md and CHANGELOG.md)"
+git tag -f -a v077 1a55185a9b9a0eddbcbde584875911a6df381429 -m "XC_DM v077 (see VERSIONS.md and CHANGELOG.md)"
+git tag -f -a v078 539ed755ce7b14d90007ef417661bd75385e94c3 -m "XC_DM v078 (see VERSIONS.md and CHANGELOG.md)"
 git push origin --tags -f
 echo "Tags pushed. See https://github.com/wepayit15/xc_dm/tags"
