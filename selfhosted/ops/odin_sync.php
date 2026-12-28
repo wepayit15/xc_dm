@@ -46,6 +46,34 @@ function fetch(string $rUrl, int $rTimeout = 240): ?string {
 	return ($rBody !== false && $rCode === 200 && strlen($rBody) > 10) ? $rBody : null;
 }
 
+/**
+ * A playlist with at least one item of $rKind, or null. Odin under load (its
+ * busy evening hour) can answer 200 with an incomplete list: on 2026-12-28 at
+ * 17:00 the movie list came back without a movie and the day's new movies were
+ * not taken. A missing or empty list is fetched again after `retry_minutes`
+ * (default 10), up to `retries` more times (default 3).
+ */
+function fetchList(string $rUrl, string $rKind, int $rTimeout = 240): ?string {
+	global $rCfg;
+	$rRetries = max(0, (int) ($rCfg['retries'] ?? 3));
+	$rWait = max(1, (int) ($rCfg['retry_minutes'] ?? 10)) * 60;
+	for ($rTry = 0; ; $rTry++) {
+		$rBody = fetch($rUrl, $rTimeout);
+		if ($rBody !== null) {
+			foreach (parseM3u($rBody) as $i) {
+				if ($i['kind'] === $rKind) {
+					return $rBody;
+				}
+			}
+		}
+		if ($rTry >= $rRetries) {
+			return $rBody;
+		}
+		say(sprintf('%s list %s, trying again in %d min (%d of %d)', $rKind, $rBody === null ? 'not reachable' : 'empty', $rWait / 60, $rTry + 1, $rRetries));
+		sleep($rWait);
+	}
+}
+
 /** @return array<int, array{group:string,logo:string,name:string,url:string,kind:string}> */
 function parseM3u(string $rBody): array {
 	$rOut = [];
@@ -146,7 +174,7 @@ function changed(array $rIDs): void {
 function syncMovies(): void {
 	global $db, $rCfg, $rApply, $rSid, $rLog;
 	$c = $rCfg['movies'];
-	$rBody = fetch($rCfg['host'] . '/get.php?username=' . urlencode($c['user']) . '&password=' . urlencode($c['pass']) . '&type=m3u_plus&output=mpegts');
+	$rBody = fetchList($rCfg['host'] . '/get.php?username=' . urlencode($c['user']) . '&password=' . urlencode($c['pass']) . '&type=m3u_plus&output=mpegts', 'movie');
 	if ($rBody === null) {
 		$rLog[] = 'movies: playlist not reachable, nothing changed';
 		return;
@@ -207,7 +235,7 @@ function syncSeries(): void {
 	global $db, $rCfg, $rApply, $rSid, $rLog;
 	$c = $rCfg['series'];
 	$q = 'username=' . urlencode($c['user']) . '&password=' . urlencode($c['pass']);
-	$rBody = fetch($rCfg['host'] . '/get.php?' . $q . '&type=m3u_plus&output=mpegts', 600);
+	$rBody = fetchList($rCfg['host'] . '/get.php?' . $q . '&type=m3u_plus&output=mpegts', 'series', 600);
 	if ($rBody === null) {
 		$rLog[] = 'series: playlist not reachable, nothing changed';
 		return;
@@ -298,7 +326,7 @@ function syncSeries(): void {
 function syncLive(): void {
 	global $db, $rCfg, $rApply, $rSid, $rLog;
 	$c = $rCfg['live'];
-	$rBody = fetch($rCfg['host'] . '/get.php?username=' . urlencode($c['user']) . '&password=' . urlencode($c['pass']) . '&type=m3u_plus&output=mpegts', 600);
+	$rBody = fetchList($rCfg['host'] . '/get.php?username=' . urlencode($c['user']) . '&password=' . urlencode($c['pass']) . '&type=m3u_plus&output=mpegts', 'live', 600);
 	if ($rBody === null) {
 		$rLog[] = 'live: playlist not reachable, nothing changed';
 		return;

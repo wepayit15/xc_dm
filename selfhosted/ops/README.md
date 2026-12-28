@@ -53,3 +53,7 @@ Kept in `/root` on MAIN, run with `/home/xc_vm/bin/php/bin/php` (or `python3`):
 Kept in `/root` on each load balancer:
 - `segclean.sh`: lists segment files older than 15 minutes that their channel's current playlist no longer lists (dry run); `segclean.sh apply` deletes them.
 - `ramwatch.sh`: read-only RAM recorder, one line every 5 minutes to `/root/ramwatch.log` (start with `nohup /root/ramwatch.sh &`).
+
+## Daily sync retries
+
+When Odin answers a playlist with nothing of the kind asked (no movie in the movie list, no series or live item in theirs), or does not answer, `odin_sync.php` fetches it again after `retry_minutes` (default 10), up to `retries` more times (default 3), both optional keys of `config.json`. Odin under its evening load answered the 17:00 movie list of 2026-12-28 without a movie; the list an hour later was whole. After the last try the section is left unchanged as before (no deletes from an empty list).
