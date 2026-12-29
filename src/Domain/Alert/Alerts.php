@@ -4,12 +4,14 @@ namespace XcVm\Domain\Alert;
 
 use XcVm\Core\Cluster\ClusterDiagnosis;
 use XcVm\Core\Cluster\ClusterSettings;
+use XcVm\Core\Cluster\NodeRpc;
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Domain\Cluster\ClusterAdmin;
 use XcVm\Domain\Cluster\ClusterOverview;
 use XcVm\Domain\Cluster\NodeLag;
 use XcVm\Domain\Cluster\NodeRegistry;
 use XcVm\Domain\Server\ServerRepository;
+use XcVm\Domain\Stream\ArchiveStatus;
 use XcVm\Infrastructure\Database\DatabaseAware;
 use XcVm\Public\Controllers\Admin\DashboardController;
 
@@ -39,6 +41,7 @@ final class Alerts {
 		'disk' => ['Disk use is high', 90, 0, 1],
 		'checks' => ['A Service Status check is failing', null, 0, 1],
 		'cluster' => ['A load balancer needs attention', null, 5, 1],
+		'archive' => ['Catch-up is not recording', null, 10, 1],
 	];
 
 	/** Seconds a subject that fired is not announced again. */
@@ -135,12 +138,52 @@ final class Alerts {
 		if (!empty($rRules['cluster']['enabled']) && !empty(SettingsManager::get('cluster_api_enabled'))) {
 			$rOut['cluster'] = self::clusterTroubles($rServers, time());
 		}
+		if (!empty($rRules['archive']['enabled'])) {
+			$rOut['archive'] = self::archiveTroubles($rServers, time());
+		}
 		if (!empty($rRules['checks']['enabled'])) {
 			foreach (DashboardController::statusChecks($rServers) as $rCheck) {
 				// A server down is the server_down rule's.
 				if ($rCheck['state'] === 'fail' && $rCheck['key'] !== 'servers') {
 					$rOut['checks'][$rCheck['key']] = $rCheck['title'] . ': ' . strip_tags($rCheck['detail']);
 				}
+			}
+		}
+		return $rOut;
+	}
+
+	/**
+	 * Catch-up channels whose recording stopped: a channel with catch-up, running
+	 * on its archive server for over five minutes (a channel down is
+	 * stream_down's), whose recording the server says has not grown for
+	 * ArchiveStatus::MAX_AGE. One `archive_status` call per archive server; a
+	 * server that does not answer, or is down, is not judged here.
+	 *
+	 * @param array<int, array<string, mixed>> $rServers
+	 * @return array<string, string> stream id => label
+	 */
+	public static function archiveTroubles(array $rServers, int $rNow): array {
+		$rOut = [];
+		$db = self::db();
+		if (!$db->query('SELECT `streams`.`id`, `streams`.`stream_display_name`, `streams`.`tv_archive_server_id` FROM `streams` INNER JOIN `streams_servers` ON `streams_servers`.`stream_id` = `streams`.`id` AND `streams_servers`.`server_id` = `streams`.`tv_archive_server_id` WHERE `streams`.`type` = 1 AND `streams`.`tv_archive_duration` > 0 AND `streams`.`tv_archive_server_id` > 0 AND `streams_servers`.`pid` > 0 AND `streams_servers`.`stream_status` = 0 AND `streams_servers`.`stream_started` > 0 AND `streams_servers`.`stream_started` < ?;', $rNow - 300)) {
+			return $rOut;
+		}
+		$rByServer = [];
+		foreach ($db->get_raw_rows() as $rRow) {
+			$rServer = $rServers[(int) $rRow['tv_archive_server_id']] ?? null;
+			if ($rServer === null || empty($rServer['enabled']) || empty($rServer['server_online']) || in_array((int) ($rServer['status'] ?? 0), [3, 5], true)) {
+				continue;
+			}
+			$rByServer[(int) $rRow['tv_archive_server_id']][(int) $rRow['id']] = $rRow['stream_display_name'] . ' (' . $rServer['server_name'] . ')';
+		}
+		foreach ($rByServer as $rServerID => $rLabels) {
+			try {
+				$rAnswer = json_decode((string) NodeRpc::request($rServerID, ['action' => 'archive_status', 'stream_ids' => array_keys($rLabels)], 5), true);
+			} catch (\Throwable $e) {
+				continue;
+			}
+			if (is_array($rAnswer) && !empty($rAnswer['result']) && is_array($rAnswer['data'] ?? null)) {
+				$rOut += ArchiveStatus::stopped($rLabels, $rAnswer['data']);
 			}
 		}
 		return $rOut;

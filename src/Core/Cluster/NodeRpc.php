@@ -23,7 +23,7 @@ use XcVm\Domain\Cluster\ClusterRoute;
 final class NodeRpc {
 	/** Every action MAIN sends to a node's system API. */
 	public const ACTIONS = [
-		'closeConnection', 'force_stream', 'fpm_status', 'free_streams', 'free_temp',
+		'archive_status', 'closeConnection', 'force_stream', 'fpm_status', 'free_streams', 'free_temp',
 		'get_archive_files', 'get_certificate_info', 'get_free_space', 'get_pids',
 		'kill_pid', 'kill_plex', 'probe', 'reload_nginx', 'restore_images',
 		'rtmp_kill', 'rtmp_stats', 'scandir', 'scandir_recursive', 'signal_send',

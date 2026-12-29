@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v080 (2026-12-29)
+
+- **The dashboard shows who watches live and who watches VOD.** Under Active Lines: lines watching live TV (live channels, created channels, radio) and lines watching movies or series, for the whole panel or the server picked; a line watching both counts in both (`DashboardController::viewerSplit`, in the `stats` answer as `live_users`, `live_connections`, `vod_users`, `vod_connections`). From `lines_live`, or from Redis when it holds the connections (then cached 20 s). It never stops the stats: an error leaves it at 0.
+- **New alert: catch-up is not recording** (`archive`, on by default, after 10 minutes). The streams cron already starts a stopped recorder again each pass, but a recorder that runs without writing, or keeps dying, left a hole in the catch-up that showed only when a viewer rewound into it. Each minute MAIN asks each archive server, in one call, how long ago each running catch-up channel's recording last grew (node action `archive_status`, `ArchiveStatus::ages`: the last three minutes' files and the channel's folder, no listing); older than 3 minutes, or no recording at all, is flagged (`ArchiveStatus::stopped`, `Alerts::archiveTroubles`). A channel down is left to "A stream is down", one started under 5 minutes ago and a server that does not answer are not judged. It goes to the alert channels like the others and shows on the Alerts page.
+- Tests: `ViewerSplitAndArchiveAlertTest` (the split by kind, per server, ended sessions left out; a recording's age from its files and folder; stopped, still recording and not answered; the rule and the node action).
+
 ## v079 (2026-12-28)
 
 - **The VOD lists' dates show the day only.** Manage Movies' and Manage Episodes' **Added** and Manage Series' **Added** and **Last Updated** are in the panel's date format (`date_format`) instead of date and time. Last Updated was the browser's local date and time (`toLocaleString`); the server now sends it formatted (`last_updated`), like Release date. Sorting is unchanged (by the stored time).

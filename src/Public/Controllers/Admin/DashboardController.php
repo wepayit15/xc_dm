@@ -5,6 +5,7 @@ namespace XcVm\Public\Controllers\Admin;
 use XcVm\Core\Backup\BackupService;
 use XcVm\Core\Cache\FileCache;
 use XcVm\Core\Cluster\ClusterSettings;
+use XcVm\Core\Cluster\StoredConnections;
 use XcVm\Core\Config\Maintenance;
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Enum\Theme;
@@ -16,6 +17,7 @@ use XcVm\Domain\Cluster\ClusterAdmin;
 use XcVm\Domain\Cluster\ClusterOverview;
 use XcVm\Domain\Cluster\DbAllowlist;
 use XcVm\Domain\Server\ServerRepository;
+use XcVm\Domain\Stream\ConnectionTracker;
 use XcVm\Infrastructure\Cache\CacheRunState;
 use XcVm\Streaming\Fanout\FanoutMode;
 
@@ -453,6 +455,52 @@ class DashboardController extends BaseAdminController {
 	 * @param int $rServerID One server's (as streaming or proxy server), or 0 for all
 	 * @return list<array{geoip_country_code: ?string, count: int}>
 	 */
+	/**
+	 * Who is watching what now: live (live channels, created channels, radio)
+	 * and VOD (movies, episodes), as open connections and distinct lines. A
+	 * line watching both counts in both. From `lines_live`, or from Redis when
+	 * it holds the connections (cached 20 s: the dashboard asks every few seconds).
+	 *
+	 * @return array{live_connections: int, live_users: int, vod_connections: int, vod_users: int}
+	 */
+	public static function viewerSplit(object $db, int $rServerID = 0, ?FileCache $rCache = null): array {
+		$rOut = ['live_connections' => 0, 'live_users' => 0, 'vod_connections' => 0, 'vod_users' => 0];
+		if (!SettingsManager::get('redis_handler')) {
+			$rSql = 'SELECT IF(`streams`.`type` IN (2, 5), \'vod\', \'live\') AS `kind`, COUNT(*) AS `connections`, COUNT(DISTINCT `lines_live`.`user_id`) AS `users` FROM `lines_live` INNER JOIN `streams` ON `streams`.`id` = `lines_live`.`stream_id` WHERE `lines_live`.`hls_end` = 0' . ($rServerID > 0 ? ' AND `lines_live`.`server_id` = ?' : '') . ' GROUP BY `kind`;';
+			if ($rServerID > 0 ? $db->query($rSql, $rServerID) : $db->query($rSql)) {
+				foreach ($db->get_rows() as $rRow) {
+					$rOut[$rRow['kind'] . '_connections'] = (int) $rRow['connections'];
+					$rOut[$rRow['kind'] . '_users'] = (int) $rRow['users'];
+				}
+			}
+			return $rOut;
+		}
+		$rCount = static function () use ($db, $rServerID, $rOut): array {
+			$rRows = ConnectionTracker::getRedisConnections(null, $rServerID > 0 ? $rServerID : null, null, true, false, false);
+			$rStreamIDs = array_values(array_unique(array_map('intval', array_column($rRows, 'stream_id'))));
+			$rVod = [];
+			foreach (array_chunk($rStreamIDs, 1000) as $rChunk) {
+				if ($db->query('SELECT `id` FROM `streams` WHERE `type` IN (2, 5) AND `id` IN (' . implode(',', $rChunk) . ');')) {
+					foreach ($db->get_rows() as $rRow) {
+						$rVod[(int) $rRow['id']] = true;
+					}
+				}
+			}
+			$rUsers = ['live' => [], 'vod' => []];
+			foreach ($rRows as $rRow) {
+				$rKind = isset($rVod[(int) ($rRow['stream_id'] ?? 0)]) ? 'vod' : 'live';
+				$rOut[$rKind . '_connections']++;
+				$rUsers[$rKind][StoredConnections::identity($rRow)] = true;
+			}
+			$rOut['live_users'] = count($rUsers['live']);
+			$rOut['vod_users'] = count($rUsers['vod']);
+			return $rOut;
+		};
+		$rCache ??= defined('CACHE_TMP_PATH') ? new FileCache(CACHE_TMP_PATH) : null;
+		$rSplit = $rCache ? $rCache->remember('dashboard_viewer_split_' . $rServerID, 20, $rCount) : $rCount();
+		return is_array($rSplit) ? $rSplit : $rOut;
+	}
+
 	public static function connectionRows(object $db, bool $rMapOn, int $rServerID = 0, ?FileCache $rCache = null): array {
 		if (!$rMapOn) {
 			return [];

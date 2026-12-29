@@ -13,6 +13,7 @@ use XcVm\Core\Util\NetworkUtils;
 use XcVm\Core\Util\StreamUtils;
 use XcVm\Core\Util\SystemInfo;
 use XcVm\Domain\Server\ServerRepository;
+use XcVm\Domain\Stream\ArchiveStatus;
 use XcVm\Domain\Stream\ConnectionTracker;
 use XcVm\Domain\Stream\StreamProcess;
 use XcVm\Domain\Vod\VodDownload;
@@ -369,6 +370,16 @@ class InternalApiController {
 			case 'ssl_log':
 				// CertbotCommand's JSON log of the last run, as written.
 				echo (string) @file_get_contents(BIN_PATH . 'certbot/logs/xc_vm.log');
+
+				exit();
+
+			case 'archive_status':
+				// Seconds since each catch-up recording last grew (-1: none at all),
+				// by stream id. The recorder appends to ARCHIVE_PATH/{id}/
+				// YYYY-MM-DD:HH-mm.ts (UTC) and opens a new file each minute, so the
+				// files of the last three minutes and the folder's own time answer it
+				// without listing days of files. Ages are taken on this node's clock.
+				echo json_encode(['result' => true, 'data' => ArchiveStatus::ages(array_map('intval', (array) ($rRequest['stream_ids'] ?? [])), ARCHIVE_PATH, time())]);
 
 				exit();
 

@@ -8,6 +8,7 @@ use XcVm\Core\Http\RequestManager;
 use XcVm\Core\Util\AdminHelpers;
 use XcVm\Domain\Server\ServerRepository;
 use XcVm\Domain\Stream\StreamRepository;
+use XcVm\Public\Controllers\Admin\DashboardController;
 use XcVm\Domain\User\UiPrefs;
 use XcVm\Streaming\Fanout\FanoutMode;
 
@@ -333,6 +334,11 @@ class StatsAjaxController extends BaseAjaxController {
 			if (SettingsManager::get('redis_handler')) {
 				$rReturn['online_users'] = SettingsManager::get('total_users');
 			}
+		}
+		// The live / VOD split is a detail: it never stops the stats.
+		try {
+			$rReturn += DashboardController::viewerSplit($db, RequestManager::has('server_id') ? intval(RequestManager::get('server_id')) : 0);
+		} catch (\Throwable $e) {
 		}
 
 		$this->json($rReturn, JSON_PARTIAL_OUTPUT_ON_ERROR);

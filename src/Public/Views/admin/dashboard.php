@@ -223,6 +223,9 @@ if (!(defined('XC_VM_OFFLINE') && XC_VM_OFFLINE) && !LicenseGate::licensed()):
                                     <span class="entry">0</span><?php if ($rSub): ?><small class="text-body-secondary fw-normal"> / <span class="stat-sub">0</span></small><?php endif; ?><?php if ($rUnit): ?> <small class="text-body-secondary fw-normal"><?= $rUnit; ?></small><?php endif; ?>
                                 </h5>
                                 <small><?= htmlspecialchars($rLabel); ?></small>
+                                <?php if ($rWrap === 'online-users'): ?>
+                                    <small class="d-block text-body-secondary tabular-nums viewer-split" title="<?= htmlspecialchars($language::get('dashboard_viewer_split_tooltip'), ENT_QUOTES); ?>"><?= $language::get('dashboard_watching_live'); ?> <span id="watching-live">0</span> · <?= $language::get('dashboard_watching_vod'); ?> <span id="watching-vod">0</span></small>
+                                <?php endif; ?>
                             </div>
                         </div>
                         <?php if ($rLink): ?>
@@ -710,6 +713,8 @@ LayoutRenderer::renderFooter('admin');
                 .then(function(d) {
                     setTile('active-connections', d.open_connections, d.total_connections, pctOf(d.open_connections, d.total_connections));
                     setTile('online-users', d.online_users, d.total_users, pctOf(d.online_users, d.total_users));
+                    setText('watching-live', num(d.live_users || 0));
+                    setText('watching-vod', num(d.vod_users || 0));
                     setTile('active-streams', d.total_running_streams, d.offline_streams, pctOf(d.total_running_streams, d.offline_streams + d.total_running_streams));
                     setTile('offline-streams', d.offline_streams, null, null);
                     var out = Math.floor((d.bytes_sent || 0) / 125000);
