@@ -150,6 +150,31 @@ foreach ($rConnectionMap as $rCountry) {
     </div>
 <?php endif; ?>
 
+<!-- XC_DM v081: Check IP. Whether the panel blocked an address a customer gives, and a request to the admin to unblock it. -->
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0 d-flex align-items-center gap-2"><i class="icon-base ti tabler-shield-search"></i><?= $language::get('ip_check'); ?></h5>
+    </div>
+    <div class="card-body">
+        <p class="text-body-secondary small mb-2"><?= $language::get('ip_check_help'); ?></p>
+        <form class="d-flex gap-2 mb-2" id="ip-check-form" autocomplete="off">
+            <input type="text" class="form-control" id="ip-check-input" maxlength="45" placeholder="<?= htmlspecialchars((string) $language::get('ip_check_placeholder'), ENT_QUOTES); ?>">
+            <button type="submit" class="btn btn-primary"><?= $language::get('ip_check'); ?></button>
+        </form>
+        <div id="ip-check-result"></div>
+    </div>
+</div>
+<?php require __DIR__ . '/partials/ip_block.php'; ?>
+<script>
+    document.getElementById('ip-check-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        var ip = document.getElementById('ip-check-input').value.trim();
+        if (ip) {
+            XcdmIpBlock.check(ip, document.getElementById('ip-check-result'));
+        }
+    });
+</script>
+
 <div class="row g-4 mb-4">
     <!-- Recent Activity -->
     <div class="col-xl-6">

@@ -132,7 +132,7 @@ $rFieldNames = [
                                         <div class="input-group input-group-sm"><input type="number" class="form-control" name="rules[<?= $rRule; ?>][threshold]" min="1" max="100" value="<?= (int) $rRow['threshold']; ?>"><span class="input-group-text">%</span></div>
                                     <?php endif; ?>
                                 </td>
-                                <td style="width: 7rem;"><input type="number" class="form-control form-control-sm" name="rules[<?= $rRule; ?>][minutes]" min="0" max="1440" value="<?= (int) $rRow['minutes']; ?>"></td>
+                                <td style="width: 7rem;"><?php if (in_array($rRule, Alerts::EVENTS, true)): ?><input type="hidden" name="rules[<?= $rRule; ?>][minutes]" value="0"><span class="text-body-secondary">—</span><?php else: ?><input type="number" class="form-control form-control-sm" name="rules[<?= $rRule; ?>][minutes]" min="0" max="1440" value="<?= (int) $rRow['minutes']; ?>"><?php endif; ?></td>
                                 <td>
                                     <?php foreach ($rChannels as $rChannel): ?>
                                         <div class="form-check form-check-inline">

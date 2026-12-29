@@ -42,7 +42,11 @@ final class Alerts {
 		'checks' => ['A Service Status check is failing', null, 0, 1],
 		'cluster' => ['A load balancer needs attention', null, 5, 1],
 		'archive' => ['Catch-up is not recording', null, 10, 1],
+		'unblock_request' => ['A reseller asks to unblock an address', null, 0, 1],
 	];
+
+	/** Rules sent at once by notify() when something happens, not watched by run(): no minutes. */
+	public const EVENTS = ['unblock_request'];
 
 	/** Seconds a subject that fired is not announced again. */
 	public const QUIET = 900;
@@ -374,6 +378,26 @@ final class Alerts {
 	/** @param array<string, string> $rResults */
 	public static function log(string $rRule, string $rKind, string $rTitle, string $rText, array $rResults, int $rNow): void {
 		self::db()->query('INSERT INTO `alert_log` (`date`, `rule`, `kind`, `title`, `text`, `results`) VALUES (?, ?, ?, ?, ?, ?);', $rNow, $rRule, $rKind, mb_substr($rTitle, 0, 255), $rText, json_encode($rResults, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+	}
+
+	/**
+	 * Send one message now on an event rule's channels (EVENTS), and log it.
+	 * Null when the rule is switched off; else channel name => "ok" or the
+	 * error (empty when no channel is enabled).
+	 *
+	 * @return array<string, string>|null
+	 */
+	public static function notify(string $rRule, string $rTitle, string $rText, int $rNow): ?array {
+		$rRules = self::rules();
+		if (!in_array($rRule, self::EVENTS, true) || empty($rRules[$rRule]['enabled'])) {
+			return null;
+		}
+		$rWanted = $rRules[$rRule]['channels'];
+		$rChannels = array_values(array_filter(AlertChannels::all(), static fn(array $rChannel): bool => (bool) $rChannel['enabled'] && ($rWanted === [] || in_array($rChannel['id'], $rWanted, true))));
+		$rTitle = '[' . (string) (SettingsManager::get('server_name') ?: 'XC_DM') . '] ' . $rTitle;
+		$rResults = self::deliver($rChannels, ['rule' => $rRule, 'kind' => 'event', 'title' => $rTitle, 'text' => $rText, 'items' => []], $rNow);
+		self::log($rRule, 'event', $rTitle, $rText, $rResults, $rNow);
+		return $rResults;
 	}
 
 	/** @return list<array<string, mixed>> the latest log rows */

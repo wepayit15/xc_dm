@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v081 (2026-12-29)
+
+- **Resellers can check whether an address is blocked.** The IP popup of the reseller pages (Live Connections, Line Activity, Users, Enigmas) says whether the address is in Blocked IPs, since when and why, and the reseller dashboard has a Check IP card for an address a customer gives. One address at a time (`ip_check`, and `ip_whois` now answers `blocked` too); the list is never shown. An automatic block shows its kind (too many wrong line logins, wrong MAG logins, a blacklisted MAG, too many requests); a block the admin added shows only "Blocked by the administrator", so the admin's notes stay with the admin (`Domain/Security/IpBlockStatus`).
+- **A reseller can ask the admin to unblock a blocked address,** with an optional note (`ip_unblock_request`, POST). It goes at once to the alert channels as the new alert type "A reseller asks to unblock an address" (`unblock_request`, on by default, its channels chosen on the Alerts page like the others), with the reseller, the address, when and why it was blocked. An address is asked about once an hour, a reseller asks 20 times a day; a request that does not go out is not counted. Unblocking stays the admin's.
+- **Alerts:** `Alerts::notify` sends an event rule's message at once (`EVENTS`, which have no minutes on the Alerts page) and logs it. The catch-up rule of v080 had no name on the Alerts page (it showed `alert_rule_archive`); it is named now.
+- Tests: `ResellerIpBlockStatusTest` (status, reasons and hidden notes, the request's text, the limits, off and undelivered requests not counted, the rule).
+
 ## v080 (2026-12-29)
 
 - **The dashboard shows who watches live and who watches VOD.** Under Active Lines: lines watching live TV (live channels, created channels, radio) and lines watching movies or series, for the whole panel or the server picked; a line watching both counts in both (`DashboardController::viewerSplit`, in the `stats` answer as `live_users`, `live_connections`, `vod_users`, `vod_connections`). From `lines_live`, or from Redis when it holds the connections (then cached 20 s). It never stops the stats: an error leaves it at 0.

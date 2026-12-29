@@ -112,7 +112,7 @@ $rReportUsers = (array) ($rPermissions['users'] ?? []);
                 <h5 class="modal-title mb-0"><?= $language::get('login_logs_whois'); ?> — <span id="whois-ip"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body" id="whois-body"></div>
+            <div class="modal-body"><div id="whois-body"></div><div id="whois-block" class="mt-3"></div></div>
         </div>
     </div>
 </div>
@@ -120,6 +120,7 @@ $rReportUsers = (array) ($rPermissions['users'] ?? []);
 <?php
 LayoutRenderer::renderFooter('reseller');
 ?>
+<?php require __DIR__ . '/partials/ip_block.php'; ?>
 <script>
     (function() {
         var esc = function(s) { return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
@@ -341,7 +342,7 @@ LayoutRenderer::renderFooter('reseller');
         jQuery('#activity-table tbody').on('click', '.js-whois', function() {
             var ip = this.getAttribute('data-ip');
             var body = document.getElementById('whois-body');
-            document.getElementById('whois-ip').textContent = ip;
+            document.getElementById('whois-ip').textContent = ip; document.getElementById('whois-block').innerHTML = '';
             body.innerHTML = '<div class="text-center py-3"><span class="spinner-border" role="status"></span></div>';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('whoisModal')).show();
             fetch('./api?action=ip_whois&isp=1&ip=' + encodeURIComponent(ip), {
@@ -353,7 +354,7 @@ LayoutRenderer::renderFooter('reseller');
                     return r.json();
                 })
                 .then(function(resp) {
-                    var w = (resp && resp.data) ? resp.data : resp;
+                    var w = (resp && resp.data) ? resp.data : resp; window.XcdmIpBlock && XcdmIpBlock.render(document.getElementById('whois-block'), resp && resp.blocked);
                     var rows = [];
                     var add = function(label, val) {
                         if (val) {

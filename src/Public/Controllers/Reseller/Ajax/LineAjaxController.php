@@ -9,6 +9,7 @@ use XcVm\Core\Http\RequestManager;
 use XcVm\Domain\Line\ActiveCodeService;
 use XcVm\Domain\Line\LineService;
 use XcVm\Domain\Line\PackageService;
+use XcVm\Domain\Security\IpBlockStatus;
 use XcVm\Domain\Stream\ConnectionTracker;
 use XcVm\Domain\User\UserCredits;
 use XcVm\Domain\User\UserRepository;
@@ -260,7 +261,40 @@ class LineAjaxController extends BaseResellerAjaxController {
 				$rResponse['type'] = $db->get_row()['type'];
 			}
 		}
-		echo json_encode(['result' => true, 'data' => $rResponse]);
+		echo json_encode(['result' => true, 'data' => $rResponse, 'blocked' => IpBlockStatus::of((string) $rIP)]);
+		exit();
+	}
+
+	/**
+	 * Whether one address is in the panel's Blocked IPs (JSON) and exit. One
+	 * address at a time; the list itself is not a reseller's to read.
+	 */
+	public function ipCheck(): void {
+		$this->begin();
+		$rStatus = IpBlockStatus::of((string) RequestManager::get('ip'));
+		echo json_encode($rStatus === null ? ['result' => false, 'error' => 'invalid'] : ['result' => true, 'blocked' => $rStatus]);
+		exit();
+	}
+
+	/**
+	 * Ask the admin, on the alert channels, to unblock a blocked address
+	 * (POST: ip, note). Answers {result, status}: sent, invalid, not_blocked,
+	 * too_soon, limit, off or failed (IpBlockStatus::requestUnblock).
+	 */
+	public function ipUnblockRequest(): void {
+		[$rUserInfo] = $this->begin();
+		if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
+			echo json_encode(['result' => false, 'status' => 'invalid']);
+			exit();
+		}
+		$rStatus = IpBlockStatus::requestUnblock(
+			['id' => (int) $rUserInfo['id'], 'username' => (string) $rUserInfo['username']],
+			(string) RequestManager::get('ip'),
+			(string) RequestManager::get('note'),
+			time(),
+			TMP_PATH . 'unblock_requests/',
+		);
+		echo json_encode(['result' => $rStatus === 'sent', 'status' => $rStatus]);
 		exit();
 	}
 

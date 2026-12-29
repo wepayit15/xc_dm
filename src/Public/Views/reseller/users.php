@@ -154,7 +154,7 @@ if (count($rAllReports) > 0 && count($rReservedGroups = GroupService::reservedGr
                 <h5 class="modal-title mb-0"><?= $language::get('login_logs_whois'); ?> — <span id="whois-ip"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body" id="whois-body"></div>
+            <div class="modal-body"><div id="whois-body"></div><div id="whois-block" class="mt-3"></div></div>
         </div>
     </div>
 </div>
@@ -162,6 +162,7 @@ if (count($rAllReports) > 0 && count($rReservedGroups = GroupService::reservedGr
 <?php
 LayoutRenderer::renderFooter('reseller');
 ?>
+<?php require __DIR__ . '/partials/ip_block.php'; ?>
 <script>
     (function() {
         var esc = function(s) { var d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
@@ -303,13 +304,13 @@ LayoutRenderer::renderFooter('reseller');
         // Whois modal -> reseller api (action=ip_whois&isp=1&ip=…) returns {result, data}.
         jQuery('#users-table tbody').on('click', '.js-whois', function() {
             var ip = this.getAttribute('data-ip'), body = document.getElementById('whois-body');
-            document.getElementById('whois-ip').textContent = ip;
+            document.getElementById('whois-ip').textContent = ip; document.getElementById('whois-block').innerHTML = '';
             body.innerHTML = '<div class="text-center py-3"><span class="spinner-border" role="status"></span></div>';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('whoisModal')).show();
             fetch('./api?action=ip_whois&isp=1&ip=' + encodeURIComponent(ip), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(function(r) { return r.json(); })
                 .then(function(res) {
-                    var w = (res && res.data) ? res.data : {};
+                    var w = (res && res.data) ? res.data : {}; window.XcdmIpBlock && XcdmIpBlock.render(document.getElementById('whois-block'), res && res.blocked);
                     var rows = [], add = function(label, val) { if (val) { rows.push('<dt class="col-4 text-body-secondary">' + esc(label) + '</dt><dd class="col-8">' + esc(val) + '</dd>'); } };
                     add(<?= json_encode($language::get('country')); ?>, w.country && w.country.names && w.country.names.en);
                     add(<?= json_encode($language::get('city')); ?>, w.city && w.city.names && w.city.names.en);

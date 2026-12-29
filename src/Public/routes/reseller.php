@@ -88,6 +88,8 @@ $router->api('line_activity', [LineAjaxController::class, 'lineActivity']);
 $router->api('connections', [LineAjaxController::class, 'connections']);
 $router->api('userlist', [LineAjaxController::class, 'userlist']);
 $router->api('ip_whois', [LineAjaxController::class, 'ipWhois']);
+$router->api('ip_check', [LineAjaxController::class, 'ipCheck']);
+$router->api('ip_unblock_request', [LineAjaxController::class, 'ipUnblockRequest']);
 $router->api('get_package', [LineAjaxController::class, 'getPackage']);
 $router->api('get_package_trial', [LineAjaxController::class, 'getPackageTrial']);
 
