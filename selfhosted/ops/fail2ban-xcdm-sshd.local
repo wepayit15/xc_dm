@@ -1,14 +1,18 @@
-# XC_DM 2026-12-28: SSH brute-force protection.
+# XC_DM 2026-12-29: SSH brute-force protection, permanent bans.
 # Install on each server: apt-get install -y fail2ban, copy this file to
-# /etc/fail2ban/jail.d/xcdm-sshd.local, then systemctl restart fail2ban.
-# Our servers, Odin and David's PC address are never banned.
+# /etc/fail2ban/jail.d/xcdm-sshd.local, put "[DEFAULT]\ndbpurgeage = 3650d" in
+# /etc/fail2ban/fail2ban.d/xcdm-db.local (keeps the bans across restarts),
+# then systemctl restart fail2ban.
+# 3 failed SSH logins from one address within a day = banned for good,
+# until unbanned by hand:  fail2ban-client set sshd unbanip <ip>
+# Our servers, Odin and David's home range are never banned.
 [DEFAULT]
-ignoreip = 127.0.0.1/8 ::1 54.37.84.54 57.131.23.38 57.129.81.29 54.37.205.44 57.131.200.43 141.95.156.38 188.241.218.231 185.5.48.222
-bantime = 1h
-findtime = 10m
-maxretry = 5
-bantime.increment = true
-bantime.maxtime = 1w
+ignoreip = 127.0.0.1/8 ::1 54.37.84.54 57.131.23.38 57.129.81.29 54.37.205.44 57.131.200.43 141.95.156.38 188.241.218.231 185.5.48.0/24
+bantime = -1
+findtime = 1d
+maxretry = 3
+banaction = nftables-multiport
+banaction_allports = nftables-allports
 
 [sshd]
 enabled = true
