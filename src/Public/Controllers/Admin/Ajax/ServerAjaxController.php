@@ -12,6 +12,7 @@ use XcVm\Domain\Cluster\PlacementAdvice;
 use XcVm\Domain\Cluster\RollingUpdate;
 use XcVm\Domain\Security\BlocklistService;
 use XcVm\Domain\Server\InstallCredentials;
+use XcVm\Domain\Server\InstallKey;
 use XcVm\Domain\Server\ServerRepository;
 use XcVm\Domain\Stream\ConnectionTracker;
 use XcVm\Streaming\Health\ProcessChecker;
@@ -476,7 +477,8 @@ class ServerAjaxController extends BaseAjaxController {
 
 		$rPassword = (string) RequestManager::get('root_password');
 
-		if (file_exists($rFilename) && $rPassword !== '') {
+		// XC_DM v082: no password is needed when MAIN has its install key (InstallKey).
+		if (file_exists($rFilename) && ($rPassword !== '' || InstallKey::publicKey() !== null)) {
 			$rParams = json_decode(file_get_contents($rFilename), true);
 			$db->query('UPDATE `servers` SET `status` = 3 WHERE `id` = ?;', $rServerID);
 

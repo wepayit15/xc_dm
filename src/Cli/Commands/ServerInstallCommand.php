@@ -18,6 +18,7 @@ use XcVm\Domain\Cluster\NodeRegistry;
 use XcVm\Domain\Cluster\XcvtTargets;
 use XcVm\Core\Cluster\Crypto\ClusterCryptoFactory;
 use XcVm\Domain\Server\InstallCredentials;
+use XcVm\Domain\Server\InstallKey;
 use XcVm\Domain\Server\ServerRepository;
 
 /**
@@ -39,8 +40,37 @@ class ServerInstallCommand implements CommandInterface {
 	 * The OpenSSL 3 package an Ubuntu 20 node is given, and the SHA-256 Ubuntu's
 	 * signed index lists for it (jammy, main/binary-amd64/Packages).
 	 */
+	/** How often, and how many seconds apart, the install asks a node that cannot reach MAIN's database yet. */
+	public const PROBE_TRIES = 6;
+	public const PROBE_WAIT = 30;
+
 	private const LIBSSL3_URL = 'http://security.ubuntu.com/ubuntu/pool/main/o/openssl/libssl3_3.0.2-0ubuntu1_amd64.deb';
 	private const LIBSSL3_SHA256 = '11a83260542e05aebbbafce9164d594287d2584be80972e08708528fe06f80d3';
+
+	/**
+	 * What the node's probe answered: `ok`, `db` or `redis` (it cannot reach
+	 * that one yet), or `config` (it does not take itself for this load
+	 * balancer). A node that cannot open MAIN's database stops before it reads
+	 * its configuration and prints the core's error instead (`{"error":
+	 * "MySQL: ..."}`): that is a `db`, not a configuration fault.
+	 */
+	public static function probeVerdict(string $rOut, int $rServerID): string {
+		$rLines = array_values(array_filter(explode("\n", trim($rOut))));
+		$rDoc = json_decode((string) end($rLines), true);
+		if (is_array($rDoc) && array_key_exists('server_id', $rDoc)) {
+			if ((int) $rDoc['server_id'] !== $rServerID || (int) ($rDoc['is_lb'] ?? 0) !== 1) {
+				return 'config';
+			}
+			return empty($rDoc['db']) ? 'db' : (empty($rDoc['redis']) ? 'redis' : 'ok');
+		}
+		if (preg_match('/SQLSTATE|MySQL|MariaDB/i', $rOut)) {
+			return 'db';
+		}
+		if (preg_match('/redis/i', $rOut)) {
+			return 'redis';
+		}
+		return 'config';
+	}
 
 	public function getName(): string {
 		return 'server:install';
@@ -196,12 +226,16 @@ class ServerInstallCommand implements CommandInterface {
 		echo 'SSH host key (SHA-1): ' . InstallCredentials::normalizeHostKey($rPresentedHostKey) . "\n";
 
 		echo "Connected! Authenticating as user '" . $rUsername . "'...\n";
-		$rResult = @ssh2_auth_password($rConn, $rUsername, $rPassword);
-		if (!$rResult) {
+		// XC_DM v082: MAIN's own install key first (a key-only server takes
+		// nothing else), then the root password when one was given.
+		InstallKey::ensure();
+		$rLoggedIn = InstallKey::login($rConn, $rUsername, (string) $rPassword);
+		if ($rLoggedIn === null) {
 			$db->query('UPDATE `servers` SET `status` = 4 WHERE `id` = ?;', $rServerID);
-			echo "Failed to authenticate over SSH — check the root username and password. Exiting\n";
+			echo 'Failed to authenticate over SSH: ' . InstallKey::loginError((string) $rPassword) . ". Exiting\n";
 			return 1;
 		}
+		echo $rLoggedIn === 'key' ? "Logged in with MAIN's install key\n" : "Logged in with the root password\n";
 		// Remember the host key for reinstalls to match (trust on first use).
 		$rHostKey = InstallCredentials::normalizeHostKey($rPresentedHostKey);
 		if ($rHostKey !== $rStoredHostKey) {
@@ -591,16 +625,25 @@ class ServerInstallCommand implements CommandInterface {
 		// Read back, as xc_vm: the node knows itself as this load balancer and
 		// reaches MAIN's database and Redis.
 		$rProbe = '<?php $s = XC_VM::config_server(); $d = false; try { $p = XC_VM::db_connect(false); $d = $p !== false && (int) $p->query("SELECT 1")->fetchColumn() === 1; } catch (Throwable $e) {} $r = XC_VM::redis_connect(); echo json_encode(["server_id" => (int) ($s["server_id"] ?? 0), "is_lb" => (int) ($s["is_lb"] ?? 0), "db" => $d, "redis" => $r !== false]), "\n";';
-		$rProbeFile = '/tmp/xc_vm_probe_' . bin2hex(random_bytes(8)) . '.php';
-		call_user_func($rRunSSH, $rConn, 'echo ' . escapeshellarg(base64_encode($rProbe)) . ' | base64 -d > ' . $rProbeFile . ' && chmod 0644 ' . $rProbeFile);
-		$rOut = (string) call_user_func($rRunSSH, $rConn, 'sudo -u xc_vm ' . PHP_BIN . ' ' . $rProbeFile . '; rm -f ' . $rProbeFile)['output'];
-		$rLines = array_values(array_filter(explode("\n", trim($rOut))));
-		$rDoc = json_decode((string) end($rLines), true);
-		if (!is_array($rDoc) || ($rDoc['server_id'] ?? 0) !== $rServerID || ($rDoc['is_lb'] ?? 0) !== 1) {
+		// XC_DM v082: MAIN's database allow-list lets a server being installed in
+		// within a minute (DbAllowlist, root cron), so a node that cannot reach
+		// the database yet is asked again, up to PROBE_TRIES times.
+		for ($rTry = 1; ; $rTry++) {
+			$rProbeFile = '/tmp/xc_vm_probe_' . bin2hex(random_bytes(8)) . '.php';
+			call_user_func($rRunSSH, $rConn, 'echo ' . escapeshellarg(base64_encode($rProbe)) . ' | base64 -d > ' . $rProbeFile . ' && chmod 0644 ' . $rProbeFile);
+			$rOut = (string) call_user_func($rRunSSH, $rConn, 'sudo -u xc_vm ' . PHP_BIN . ' ' . $rProbeFile . '; rm -f ' . $rProbeFile)['output'];
+			$rVerdict = self::probeVerdict($rOut, $rServerID);
+			if ($rVerdict === 'ok' || $rVerdict === 'config' || $rTry >= self::PROBE_TRIES) {
+				break;
+			}
+			echo "The node cannot reach MAIN's " . ($rVerdict === 'redis' ? 'Redis' : 'database') . ' yet; trying again in ' . self::PROBE_WAIT . ' seconds (' . $rTry . '/' . self::PROBE_TRIES . ")\n";
+			sleep(self::PROBE_WAIT);
+		}
+		if ($rVerdict === 'config') {
 			return $rFail('The node does not read its configuration as this load balancer (' . trim($rOut) . ').');
 		}
-		if (empty($rDoc['db']) || empty($rDoc['redis'])) {
-			return $rFail('The node cannot reach MAIN\'s ' . (empty($rDoc['db']) ? 'MariaDB (port 3306)' : 'Redis (port 6379)') . ' at ' . $rMainHost . '. Allow the node\'s IP through MAIN\'s firewall, then reinstall.');
+		if ($rVerdict !== 'ok') {
+			return $rFail('The node cannot reach MAIN\'s ' . ($rVerdict === 'redis' ? 'Redis (port 6379)' : 'MariaDB (port 3306)') . ' at ' . $rMainHost . '. Check MAIN\'s database allow-list (console.php cluster:db-allowlist status) and firewall for the node\'s IP, then reinstall.');
 		}
 		echo "The node reaches MAIN's database and Redis\n";
 

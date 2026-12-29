@@ -23,7 +23,7 @@ final class DbAllowlistTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->rDb = new TestDb();
-		$this->rDb->exec('CREATE TABLE `servers` (`id` int, `server_type` int, `is_main` int, `server_ip` varchar(255), `private_ip` varchar(255), `proxy_signed` int DEFAULT 0)');
+		$this->rDb->exec('CREATE TABLE `servers` (`id` int, `server_type` int, `is_main` int, `server_ip` varchar(255), `private_ip` varchar(255), `proxy_signed` int DEFAULT 0, `status` int DEFAULT 1)');
 		$this->rDb->exec('CREATE TABLE `cluster_nodes` (`server_id` int, `mode` int)');
 		$this->rDb->exec("CREATE TABLE `settings` (`cluster_db_allowlist` int DEFAULT 0, `cluster_db_allowlist_extra` varchar(1024) DEFAULT '')");
 		$this->rDb->exec('CREATE TABLE `cluster_audit` (`id` INTEGER PRIMARY KEY AUTO_INCREMENT, `time` int, `server_id` int, `actor` varchar(64), `event` varchar(64), `detail` text, `ip` varchar(64))');
@@ -62,6 +62,19 @@ final class DbAllowlistTest extends TestCase {
 		$this->rDb->exec('UPDATE `servers` SET `proxy_signed` = 1 WHERE `id` = 4');
 		$this->assertNotContains('2001:db8::4/128', $this->allowlist()->wanted()[6] ?? []);
 		$this->assertFalse(DbAllowlist::covers($rWanted[4], '203.0.113.3'));
+	}
+
+	public function testAServerBeingInstalledIsLetInWhateverItsNodeRowSays(): void {
+		// v082: server 3 is reinstalled; its old node row still says mode 2.
+		$this->rDb->exec('UPDATE `servers` SET `status` = 3 WHERE `id` = 3');
+		$rWanted = $this->allowlist()->wanted();
+		$this->assertContains('203.0.113.3/32', $rWanted[4]);
+		$this->assertContains('10.0.0.3/32', $rWanted[4]);
+		// Installed again (or failed): left out again while its node is in mode 2.
+		foreach ([1, 4] as $rStatus) {
+			$this->rDb->exec('UPDATE `servers` SET `status` = ' . $rStatus . ' WHERE `id` = 3');
+			$this->assertNotContains('203.0.113.3/32', $this->allowlist()->wanted()[4], 'status ' . $rStatus);
+		}
 	}
 
 	public function testNoMainRowMeansNothingIsTouched(): void {

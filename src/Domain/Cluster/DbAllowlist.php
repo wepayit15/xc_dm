@@ -14,6 +14,7 @@ use XcVm\Infrastructure\Database\DatabaseAware;
  * - every other `servers` row, LBs and proxies alike (a proxy may hold a
  *   `db_grant`), except LBs whose cluster node runs in mode 2 and proxies that
  *   sign their channel (ProxyKey), which no longer use either port;
+ *   a server being installed (status 3) is let in whatever its node row says;
  * - the admin's `cluster_db_allowlist_extra` (IPs or CIDRs, one per line).
  *
  * `cluster:lockdown` (ClusterLockdown) narrows the same chain to loopback,
@@ -195,7 +196,18 @@ final class DbAllowlist {
 			$rServers = array_values(array_filter($rServers, static fn(array $rServer): bool => !empty($rServer['is_main'])));
 		}
 		$rMode2 = [];
-		if ($db->query('SELECT `server_id` FROM `cluster_nodes` WHERE `mode` = 2;')) {
+		// XC_DM v082: a server being installed (status 3) is let in whatever its
+		// node row says. A reinstalled or rebuilt LB keeps its old row, mode 2,
+		// until the install enrols it again, and the install must reach the
+		// database and Redis before it does; it is left out again once it is
+		// back in mode 2 and installed.
+		// A servers table without `status` (never on a panel) keeps the older rule.
+		try {
+			$rRead = $db->query('SELECT `cluster_nodes`.`server_id` FROM `cluster_nodes` LEFT JOIN `servers` ON `servers`.`id` = `cluster_nodes`.`server_id` WHERE `cluster_nodes`.`mode` = 2 AND IFNULL(`servers`.`status`, 0) <> 3;');
+		} catch (\Throwable $e) {
+			$rRead = false;
+		}
+		if ($rRead || $db->query('SELECT `server_id` FROM `cluster_nodes` WHERE `mode` = 2;')) {
 			foreach ($db->get_rows() as $rRow) {
 				$rMode2[] = (int) $rRow['server_id'];
 			}

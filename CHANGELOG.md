@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v082 (2026-12-29)
+
+- **A load balancer can be reinstalled from the panel.** MAIN's database allow-list left out every LB whose cluster node row says mode 2, also one being reinstalled or rebuilt, whose old row keeps saying so until the install enrols it again; the install's read-back then could not reach the database and the install stopped before the enrolment. A server being installed (`status` 3) is now let in whatever its row says, and left out again once it is installed and back in mode 2 (`DbAllowlist::wanted`; a `servers` table without `status` keeps the older rule).
+- **The install waits for the database instead of failing.** The read-back of the node asks again, 6 times 30 seconds apart, while the node cannot reach MAIN's database or Redis yet (the allow-list is applied by the root cron each minute). A node that cannot open the database stops before it reads its configuration and prints the core's error; that is now read as "cannot reach the database", with the allow-list and firewall to check, instead of "does not read its configuration ()" (`ServerInstallCommand::probeVerdict`).
+- **MAIN logs in to servers with its own key.** MAIN keeps an Ed25519 install key of its own (`CONFIG_PATH/ssh/install_ed25519`, 0600, made on first use, `Domain/Server/InstallKey`). Install, reinstall, enrol and pin try it first and the root password after it, so a server with password logins switched off can be installed and enrolled from the panel. The install form shows the line that puts MAIN's key on a server (run once, as root) and no longer needs the password; the Reinstall action and the admin API's install_server take an empty password when MAIN has its key. A failed login says which of the key and the password the server refused.
+- Tests: `InstallKeyAndProbeTest` (the key made once and kept private, only a plain key line offered, the paste line, the login errors, the probe's verdicts including the database error DE printed), `DbAllowlistTest` (a server being installed is let in, then left out again).
+
 ## v081 (2026-12-29)
 
 - **Resellers can check whether an address is blocked.** The IP popup of the reseller pages (Live Connections, Line Activity, Users, Enigmas) says whether the address is in Blocked IPs, since when and why, and the reseller dashboard has a Check IP card for an address a customer gives. One address at a time (`ip_check`, and `ip_whois` now answers `blocked` too); the list is never shown. An automatic block shows its kind (too many wrong line logins, wrong MAG logins, a blacklisted MAG, too many requests); a block the admin added shows only "Blocked by the administrator", so the admin's notes stay with the admin (`Domain/Security/IpBlockStatus`).

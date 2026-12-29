@@ -2,6 +2,8 @@
 
 namespace XcVm\Cli\Commands;
 
+use XcVm\Domain\Server\InstallKey;
+
 /**
  * One SSH session to a node, for `server:enrol` and `cluster:reenrol`:
  * connect, read the host key, log in by password, then SshChannel's two
@@ -63,8 +65,9 @@ class SshSession {
 		return (string) @ssh2_fingerprint($this->rConn, SSH2_FINGERPRINT_SHA1 | SSH2_FINGERPRINT_HEX);
 	}
 
+	/** MAIN's install key first, then the password when one is given (XC_DM v082, InstallKey). */
 	public function login(string $rUsername, string $rPassword): bool {
-		return (bool) @ssh2_auth_password($this->rConn, $rUsername, $rPassword);
+		return InstallKey::login($this->rConn, $rUsername, $rPassword) !== null;
 	}
 
 	/** @return array{output: string, error: string} */

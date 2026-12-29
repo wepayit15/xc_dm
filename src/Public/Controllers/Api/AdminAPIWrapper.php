@@ -19,6 +19,7 @@ use XcVm\Domain\Line\LineService;
 use XcVm\Domain\Line\PackageService;
 use XcVm\Domain\Security\BlocklistService;
 use XcVm\Domain\Server\ServerRepository;
+use XcVm\Domain\Server\InstallKey;
 use XcVm\Domain\Server\ServerService;
 use XcVm\Domain\Server\SettingsService;
 use XcVm\Domain\Stream\CategoryService;
@@ -1697,7 +1698,9 @@ class AdminAPIWrapper {
 
 	public static function installServer($rData) {
 		global $rPermissions;
-		if (!(empty($rData['type']) || empty($rData['ssh_port']) || empty($rData['root_username']) || empty($rData['root_password']))) {
+		// XC_DM v082: no password is needed when MAIN has its install key (InstallKey).
+		if (!(empty($rData['type']) || empty($rData['ssh_port']) || empty($rData['root_username']) || (empty($rData['root_password']) && InstallKey::publicKey() === null))) {
+			$rData['root_password'] = (string) ($rData['root_password'] ?? '');
 			if ($rData['type'] != 1 || !empty($rData['type']) && !empty($rData['ssh_port'])) {
 				$rReturn = parseerror(ServerService::install($rData, ServerRepository::getStreamingSimple($rPermissions, 'all'), ServerRepository::getProxySimple($rPermissions)));
 				if (isset($rReturn['data']['insert_id'])) {

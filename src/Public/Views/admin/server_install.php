@@ -10,6 +10,7 @@
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Http\RequestManager;
 use XcVm\Core\Util\LayoutRenderer;
+use XcVm\Domain\Server\InstallKey;
 use XcVm\Domain\Server\ServerRepository;
 
 $rIsProxy = ($rType == 1);
@@ -62,8 +63,19 @@ $rCoverage = $rIsEdit ? (ServerRepository::getAll()[$rServerArr['id']]['parent_i
                             <label class="col-md-3 col-form-label" for="root_username"><?= $language::get('ssh_username'); ?> <i class="icon-base ti tabler-info-circle text-body-secondary" data-bs-toggle="tooltip" title="<?= htmlspecialchars((string) $language::get('this_needs_to_be_either_tooltip'), ENT_QUOTES); ?>"></i></label>
                             <div class="col-md-3"><input type="text" class="form-control" id="root_username" name="root_username" value="root" required></div>
                             <label class="col-md-3 col-form-label" for="root_password"><?= $language::get('ssh_password'); ?></label>
-                            <div class="col-md-3"><input type="text" class="form-control" id="root_password" name="root_password" value="" required></div>
+                            <div class="col-md-3"><input type="text" class="form-control" id="root_password" name="root_password" value="" autocomplete="off" placeholder="<?= htmlspecialchars((string) $language::get('ssh_password_optional'), ENT_QUOTES); ?>"></div>
                         </div>
+                        <?php $rInstallKey = InstallKey::ensure(); ?>
+                        <?php if ($rInstallKey !== null): ?>
+                            <div class="alert alert-info small mb-3">
+                                <div class="fw-semibold mb-1"><i class="icon-base ti tabler-key me-1"></i><?= $language::get('install_key_title'); ?></div>
+                                <div class="mb-2"><?= $language::get('install_key_help'); ?></div>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control font-monospace" id="install_key_line" readonly value="<?= htmlspecialchars(InstallKey::pasteLine($rInstallKey), ENT_QUOTES); ?>">
+                                    <button type="button" class="btn btn-outline-primary" onclick="var e=document.getElementById('install_key_line');e.select();navigator.clipboard&&navigator.clipboard.writeText(e.value);"><?= $language::get('copy'); ?></button>
+                                </div>
+                            </div>
+                        <?php endif; ?>
                         <div class="row mb-3">
                             <label class="col-md-3 col-form-label" for="expected_hostkey"><?= $language::get('expected_ssh_hostkey'); ?> <i class="icon-base ti tabler-info-circle text-body-secondary" data-bs-toggle="tooltip" title="<?= htmlspecialchars((string) $language::get('expected_ssh_hostkey_tooltip'), ENT_QUOTES); ?>"></i></label>
                             <div class="col-md-9"><input type="text" class="form-control" id="expected_hostkey" name="expected_hostkey" value="" placeholder="SHA1:… / 40 hex" autocomplete="off"></div>
