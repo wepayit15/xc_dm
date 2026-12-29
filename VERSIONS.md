@@ -3,17 +3,18 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v081 (installed on all servers since 2026-12-29).
+- **Current:** v082 (installed on all servers since 2026-12-29).
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v081** **(current)** | 2026-12-29 | [`717ec371`](https://github.com/wepayit15/xc_dm/tree/717ec371) | Resellers check whether an address is blocked and ask the admin to unblock it (Telegram); unblock_request alert. |
+| **v082** **(current)** | 2026-12-29 | [`f988a321`](https://github.com/wepayit15/xc_dm/tree/f988a321) | Reinstall a load balancer from the panel (allow-list lets an installing server in); install waits for the database; MAIN logs in with its own key. |
+| **v081** | 2026-12-29 | [`717ec371`](https://github.com/wepayit15/xc_dm/tree/717ec371) | Resellers check whether an address is blocked and ask the admin to unblock it (Telegram); unblock_request alert. |
 | **v080** | 2026-12-29 | [`25bf1895`](https://github.com/wepayit15/xc_dm/tree/25bf1895) | Live/VOD viewers on the dashboard; alert when catch-up is not recording. |
 | **v079** | 2026-12-28 | [`ed687a52`](https://github.com/wepayit15/xc_dm/tree/ed687a52) | The movie, episode and series list dates show the day only. |
 | **v078** | 2026-12-28 | [`539ed755`](https://github.com/wepayit15/xc_dm/tree/539ed755) | Added dates in Manage Movies, Episodes and Series (sortable), series "Last Updated"; the Odin sync keeps Odin's added dates. |
