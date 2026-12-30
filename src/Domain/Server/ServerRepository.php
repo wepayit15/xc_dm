@@ -219,6 +219,10 @@ class ServerRepository {
 
 		if ($db->num_rows() > 0) {
 			foreach ($db->get_rows() as $rRow) {
+				// A payment node streams nothing (XC_DM v084, PaymentNodes).
+				if (!empty($rRow['payment_node'])) {
+					continue;
+				}
 				if (isset($rPermissions['is_reseller']) && $rPermissions['is_reseller']) {
 					$rRow['server_name'] = 'Server #' . ($rRow['id'] ?? 'unknown');
 				}

@@ -1330,12 +1330,63 @@ CREATE TABLE IF NOT EXISTS `rtmp_ips` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for tables `payment_products`, `payment_orders` (XC_DM v084)
+--
+
+CREATE TABLE IF NOT EXISTS `payment_products` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `kind` varchar(8) NOT NULL DEFAULT 'renew',
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `package_id` int(11) DEFAULT NULL,
+  `credits` int(11) DEFAULT NULL,
+  `price_cents` int(10) unsigned NOT NULL DEFAULT '0',
+  `enabled` tinyint(1) NOT NULL DEFAULT '1',
+  `sort` int(11) NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `kind` (`kind`),
+  KEY `package_id` (`package_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `payment_orders` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `order_ref` varchar(32) NOT NULL,
+  `server_id` int(11) NOT NULL DEFAULT '0',
+  `kind` varchar(8) NOT NULL,
+  `product_id` int(11) NOT NULL,
+  `line_id` int(11) DEFAULT NULL,
+  `reseller_id` int(11) DEFAULT NULL,
+  `amount_cents` int(10) unsigned NOT NULL,
+  `currency` char(3) NOT NULL,
+  `status` varchar(12) NOT NULL DEFAULT 'new',
+  `provider` varchar(16) NOT NULL DEFAULT '',
+  `provider_ref` varchar(64) DEFAULT NULL,
+  `provider_tx` varchar(64) DEFAULT NULL,
+  `customer_ip` varchar(45) DEFAULT NULL,
+  `detail` varchar(255) DEFAULT NULL,
+  `exp_before` int(11) DEFAULT NULL,
+  `exp_after` int(11) DEFAULT NULL,
+  `created_at` int(11) NOT NULL,
+  `updated_at` int(11) NOT NULL,
+  `applied_at` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `order_ref` (`order_ref`),
+  UNIQUE KEY `provider_tx` (`provider_tx`),
+  KEY `status` (`status`),
+  KEY `line_id` (`line_id`),
+  KEY `reseller_id` (`reseller_id`),
+  KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `servers`
 --
 
 CREATE TABLE IF NOT EXISTS `servers` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `server_type` int(1) DEFAULT '0',
+  `payment_node` tinyint(1) NOT NULL DEFAULT '0',
   `xc_vm_version` varchar(50) COLLATE utf8_unicode_ci DEFAULT NULL,
   `server_name` varchar(255) COLLATE utf8_unicode_ci DEFAULT NULL,
   `domain_name` mediumtext COLLATE utf8_unicode_ci,
@@ -1804,6 +1855,9 @@ CREATE TABLE IF NOT EXISTS `settings` (
   `login_guard_minutes` smallint(5) unsigned DEFAULT '60',
   `strong_passwords` tinyint(1) DEFAULT '0',
   `strong_password_length` tinyint(3) unsigned DEFAULT '10',
+  `payments_enabled` tinyint(1) DEFAULT '0',
+  `payments_currency` char(3) DEFAULT 'EUR',
+  `payments_provider` varchar(16) DEFAULT 'viva',
   `dashboard_alerts` tinyint(1) NOT NULL DEFAULT 1,
   `dashboard_alerts_count` smallint unsigned NOT NULL DEFAULT 4,
   `dashboard_alert_history` tinyint(1) NOT NULL DEFAULT 1,

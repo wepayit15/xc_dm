@@ -336,6 +336,7 @@ class PageAuthorization {
 
 			case 'settings':
 			case 'alerts':
+			case 'payments':
 			case 'translations':
 				return Authorization::check('adv', 'settings');
 

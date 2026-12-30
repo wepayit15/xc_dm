@@ -43,6 +43,7 @@ LB_DIRS_TO_REMOVE := \
 	Domain/Device \
 	Domain/Cluster \
 	Domain/Alert \
+	Domain/Payment \
 	Domain/Backup \
 	Public/cluster \
 	Public/Controllers/Admin \

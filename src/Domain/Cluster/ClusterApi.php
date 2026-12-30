@@ -16,6 +16,7 @@ use XcVm\Core\Cluster\ReplicaSections;
 use XcVm\Core\Database\DatabaseUnavailableException;
 use XcVm\Core\Logging\FileLogger;
 use XcVm\Core\Updates\ReleaseAsset;
+use XcVm\Domain\Payment\PaymentApi;
 use XcVm\Domain\Stream\RecordingFinalizer;
 use XcVm\Domain\User\RtmpViewerAuth;
 use XcVm\Infrastructure\Cache\CacheReader;
@@ -68,7 +69,7 @@ final class ClusterApi {
 	 * heartbeat on the cluster bus sends MySQL no query of its own (only the
 	 * connection's setup).
 	 */
-	private const WITHOUT_MAIN = ['health', 'heartbeat', 'commands', 'ack', 'events', 'recording_complete', 'queue_enqueue', 'queue_claim', 'queue_update', 'conn_snapshot', 'conn_admit', 'rtmp_auth', 'streams', 'artefact', 'token_refresh', 'token_rekey', 'enrol_code', 'enrol_code_status'];
+	private const WITHOUT_MAIN = ['health', 'heartbeat', 'commands', 'ack', 'events', 'recording_complete', 'queue_enqueue', 'queue_claim', 'queue_update', 'conn_snapshot', 'conn_admit', 'rtmp_auth', 'streams', 'artefact', 'pay_catalogue', 'pay_login', 'pay_order', 'pay_confirm', 'pay_status', 'token_refresh', 'token_rekey', 'enrol_code', 'enrol_code_status'];
 
 	/**
 	 * Failed credential checks (`rtmp_auth`) a node may ask for in a minute:
@@ -101,6 +102,12 @@ final class ClusterApi {
 		'streams' => ['POST', false, ['active']],
 		'artefact' => ['POST', false, ['active']],
 		'heartbeat' => ['POST', false, ['active', 'quarantined']],
+		// XC_DM v084: a payment node's shop (PaymentApi; only for a server with payment_node 1).
+		'pay_catalogue' => ['POST', false, ['active']],
+		'pay_login' => ['POST', false, ['active']],
+		'pay_order' => ['POST', false, ['active']],
+		'pay_confirm' => ['POST', false, ['active']],
+		'pay_status' => ['POST', false, ['active']],
 	];
 
 	/**
@@ -353,7 +360,7 @@ final class ClusterApi {
 	 * events from their reserve; a batch's lane is known only once its BOX is
 	 * open, and opening it touches no database.
 	 *
-	 * @param 'enrol_complete'|'token_refresh'|'hello'|'heartbeat'|'commands'|'ack'|'events'|'recording_complete'|'queue_enqueue'|'queue_claim'|'queue_update'|'conn_snapshot'|'conn_admit'|'rtmp_auth'|'config'|'streams'|'artefact' $rOp
+	 * @param 'enrol_complete'|'token_refresh'|'hello'|'heartbeat'|'commands'|'ack'|'events'|'recording_complete'|'queue_enqueue'|'queue_claim'|'queue_update'|'conn_snapshot'|'conn_admit'|'rtmp_auth'|'config'|'streams'|'artefact'|'pay_catalogue'|'pay_login'|'pay_order'|'pay_confirm'|'pay_status' $rOp
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
 	private static function dispatch(ClusterCrypto $rCrypto, string $rOp, array $rReq, array $rSettings, array $rMain, array $rNode, SessionKeys $rKeys, string $rCtx, array $rH, string $rBody): array {
@@ -381,6 +388,7 @@ final class ClusterApi {
 				'config' => self::config($rCrypto, $rNode, $rKeys, $rCtx, $rH, $rPayload, $rSettings, $rMain),
 				'streams' => self::streams($rCrypto, $rNode, $rKeys, $rCtx, $rH, $rPayload),
 				'artefact' => self::artefact($rCrypto, $rNode, $rKeys, $rCtx, $rH, $rPayload, $rSettings),
+				'pay_catalogue', 'pay_login', 'pay_order', 'pay_confirm', 'pay_status' => self::pay($rCrypto, $rOp, $rNode, $rKeys, $rCtx, $rH, $rPayload),
 			};
 		};
 		$rLane = ClusterSemaphore::ingestLane($rOp, $rPayload);
@@ -1068,6 +1076,26 @@ final class ClusterApi {
 				ClusterAudit::log('rtmp.auth_budget', $rServerID, ['fails' => self::RTMP_FAIL_BUDGET], 'node');
 			}
 			$rOut = ['ok' => false, 'reason' => $rOut['reason'] === RtmpViewerAuth::AUTH_FAILED ? RtmpViewerAuth::AUTH_FAILED : 'REFUSED'];
+		}
+		return self::ok($rKeys, $rCtx, $rOut);
+	}
+
+	/**
+	 * `pay_*`: a payment node's shop (PaymentApi). A node that is no payment
+	 * node is refused (403 NOT_PAYMENT_NODE) and the refusal is audited.
+	 *
+	 * @return array{status: int, headers: array<string, string>, body: string}
+	 */
+	private static function pay(ClusterCrypto $rCrypto, string $rOp, array $rNode, SessionKeys $rKeys, string $rCtx, array $rH, array $rP): array {
+		$rServerID = (int) $rNode['server_id'];
+		try {
+			if (!PaymentApi::isPaymentNode($rServerID)) {
+				ClusterAudit::log('pay.not_payment_node', $rServerID, ['op' => $rOp], 'node');
+				return self::deny($rCrypto, $rH, 403, 'NOT_PAYMENT_NODE');
+			}
+			$rOut = PaymentApi::handle($rOp, $rServerID, $rP);
+		} catch (\Throwable) {
+			return self::dbDown($rCrypto, $rH);
 		}
 		return self::ok($rKeys, $rCtx, $rOut);
 	}

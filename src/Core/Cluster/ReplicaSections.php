@@ -143,6 +143,8 @@ final class ReplicaSections {
 		'status', 'last_check_ago', 'last_status', 'remote_status', 'ping', 'watchdog_data', 'php_pids', 'connections',
 		'users', 'requests_per_second', 'server_hardware', 'video_devices', 'audio_devices', 'gpu_info', 'interfaces',
 		'governors', 'certbot_ssl', 'certbot_renew', 'uuid', 'ssh_hostkey_sha1', 'viewer_key_fp', 'proxy_signed',
+		// XC_DM v084: which server is a payment node is MAIN's to know (PaymentNodes).
+		'payment_node',
 	];
 
 	/** R2: the record of one stream a node holds (the `streams` op). */

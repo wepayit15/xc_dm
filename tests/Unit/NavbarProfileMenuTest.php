@@ -133,6 +133,7 @@ final class NavbarProfileMenuTest extends TestCase {
         $this->assertSame(['settings'], $byKey['profile.settings']->permissions);
         $this->assertSame(['settings'], $byKey['profile.modules']->permissions);
         $this->assertSame(['settings'], $byKey['profile.alerts']->permissions);
+        $this->assertSame(['settings'], $byKey['profile.payments']->permissions);
         $this->assertSame(['settings'], $byKey['profile.translations']->permissions);
         // Report an Issue is open to every administrator, like edit/logout.
         $this->assertSame([], $byKey['profile.report_issue']->permissions);
@@ -154,6 +155,7 @@ final class NavbarProfileMenuTest extends TestCase {
             'profile.edit',
             'profile.settings',
             'profile.alerts',
+            'profile.payments',
             'profile.translations',
             'profile.report_issue',
             'profile.backups',
@@ -209,6 +211,7 @@ final class NavbarProfileMenuTest extends TestCase {
             'profile.edit',
             'profile.settings',
             'profile.alerts',
+            'profile.payments',
             'profile.translations',
             'profile.report_issue',
             'profile.backups',
@@ -236,6 +239,7 @@ final class NavbarProfileMenuTest extends TestCase {
             'profile.edit',
             'profile.settings',
             'profile.alerts',
+            'profile.payments',
             'profile.translations',
             'profile.report_issue',
             'profile.backups',

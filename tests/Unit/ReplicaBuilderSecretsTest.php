@@ -26,7 +26,9 @@ use XcVm\Tests\Support\QueryLogDb;
  */
 final class ReplicaBuilderSecretsTest extends TestCase {
 	/** Settings whose names look secret but are not: flags and public keys. */
-	private const NOT_SECRET = ['disable_mag_token', 'secure_stream_tokens', 'recaptcha_v2_site_key', 'stb_change_pass', 'lb_token_rotation_min', 'maxmind_account_id', 'restreamer_bypass_proxy'];
+	private const NOT_SECRET = ['disable_mag_token', 'secure_stream_tokens', 'recaptcha_v2_site_key', 'stb_change_pass', 'lb_token_rotation_min', 'maxmind_account_id', 'restreamer_bypass_proxy',
+		// XC_DM v083: the strong-password rule's switch and length, no password of their own.
+		'strong_passwords', 'strong_password_length'];
 
 	/** MAIN's secrets in the settings row. */
 	private const SECRETS = [

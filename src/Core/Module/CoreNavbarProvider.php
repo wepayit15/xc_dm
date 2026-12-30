@@ -615,6 +615,10 @@ class CoreNavbarProvider implements NavbarProviderInterface {
 			->parent('profile')->url('alerts')
 			->label('alerts')->permissions(['settings'])->order(25));
 
+		NavbarRegistry::add((new NavbarItem('profile.payments'))
+			->parent('profile')->url('payments')
+			->label('payments')->permissions(['settings'])->order(26));
+
 		NavbarRegistry::add((new NavbarItem('profile.translations'))
 			->parent('profile')->url('translations')
 			->label('translations')->permissions(['settings'])->order(27));
