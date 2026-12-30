@@ -19,6 +19,8 @@ use XcVm\Core\Util\LayoutRenderer;
 use XcVm\Domain\Bouquet\BouquetService;
 use XcVm\Domain\Stream\CategoryTemplateService;
 use XcVm\Domain\User\UserRepository;
+use XcVm\Domain\Security\PasswordPolicy;
+use XcVm\Core\Config\SettingsManager;
 
 $rIsEdit      = isset($rDevice['mag_id']);
 $rUser        = $rDevice['user'] ?? [];
@@ -407,7 +409,7 @@ LayoutRenderer::renderFooter('admin');
     (function() {
         var errText = <?= json_encode($language::get('error_occured')); ?>;
         // The refusals the save answers with a status of their own.
-        var statusText = <?= json_encode([STATUS_INVALID_USERNAME => $language::get('line_username_no_slash'), STATUS_INVALID_PASSWORD => $language::get('line_password_no_slash')]); ?>;
+        var statusText = <?= json_encode([STATUS_INVALID_USERNAME => $language::get('line_username_no_slash'), STATUS_INVALID_PASSWORD => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : $language::get('line_password_no_slash'))]); ?>;
         var $ = window.jQuery;
 
         // select2 owner (registered users) + paired-user (all lines) remote search.

@@ -7,6 +7,7 @@ use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Http\RequestManager;
 use XcVm\Core\Util\NetworkUtils;
 use XcVm\Domain\Security\BlocklistService;
+use XcVm\Domain\Security\LoginGuard;
 use XcVm\Domain\User\UserRepository;
 
 /**
@@ -83,6 +84,11 @@ class BaseApiController {
 
 		if (!$rUserInfo && empty($rUsername) && empty($rToken)) {
 			generateError('NO_CREDENTIALS');
+		}
+
+		// A guessing address is answered as if this login were wrong too (LoginGuard).
+		if ($rUserInfo && LoginGuard::refuse(SettingsManager::getAll() ?: ($GLOBALS['rSettings'] ?? []), $rUserInfo, (string) $rIP)) {
+			return null;
 		}
 
 		return $rUserInfo;

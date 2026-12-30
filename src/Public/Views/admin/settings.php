@@ -21,6 +21,7 @@ use XcVm\Streaming\Fanout\FanoutConfig;
 use XcVm\Core\Util\LayoutRenderer;
 use XcVm\Domain\Server\ServerRepository;
 use XcVm\Domain\Cluster\ReleaseCanary;
+use XcVm\Domain\Security\PasswordPolicy;
 ?>
 
 <form id="settings-form">
@@ -886,6 +887,61 @@ use XcVm\Domain\Cluster\ReleaseCanary;
 
 								<div class="col-md-2">
 									<input type="text" class="form-control text-center" id="login_flood" name="login_flood" value="<?= htmlspecialchars($rSettings["login_flood"] ?? '') ?: 0 ?>">
+								</div>
+							</div>
+
+							<div class="form-group row mb-4">
+								<label class="col-md-4 col-form-label" for="login_guard">
+									<?= $language::get('login_guard') ?>
+									<i class="icon-base ti tabler-info-circle text-body-secondary" data-bs-toggle="tooltip" title="<?= htmlspecialchars($language::get('login_guard_help')) ?>"></i>
+								</label>
+								<div class="col-md-2">
+									<div class="form-check form-switch"><input name="login_guard" id="login_guard" type="checkbox" <?= ($rSettings["login_guard"] ?? 0) == 1 ? ' checked' : '' ?> class="form-check-input"></div>
+								</div>
+								<label class="col-md-2 col-form-label" for="login_guard_attempts"><?= $language::get('login_guard_attempts') ?></label>
+								<div class="col-md-1">
+									<input type="number" min="2" max="50" class="form-control text-center" id="login_guard_attempts" name="login_guard_attempts" value="<?= (int) ($rSettings["login_guard_attempts"] ?? 5) ?>">
+								</div>
+								<label class="col-md-2 col-form-label" for="login_guard_minutes"><?= $language::get('login_guard_minutes') ?></label>
+								<div class="col-md-1">
+									<input type="number" min="5" max="1440" class="form-control text-center" id="login_guard_minutes" name="login_guard_minutes" value="<?= (int) ($rSettings["login_guard_minutes"] ?? 60) ?>">
+								</div>
+							</div>
+
+							<div class="form-group row mb-4">
+								<label class="col-md-4 col-form-label" for="strong_passwords">
+									<?= $language::get('strong_passwords') ?>
+									<i class="icon-base ti tabler-info-circle text-body-secondary" data-bs-toggle="tooltip" title="<?= htmlspecialchars($language::get('strong_passwords_help')) ?>"></i>
+								</label>
+								<div class="col-md-2">
+									<div class="form-check form-switch"><input name="strong_passwords" id="strong_passwords" type="checkbox" <?= ($rSettings["strong_passwords"] ?? 0) == 1 ? ' checked' : '' ?> class="form-check-input"></div>
+								</div>
+								<label class="col-md-2 col-form-label" for="strong_password_length"><?= $language::get('strong_password_length') ?></label>
+								<div class="col-md-1">
+									<input type="number" min="8" max="32" class="form-control text-center" id="strong_password_length" name="strong_password_length" value="<?= (int) ($rSettings["strong_password_length"] ?? 10) ?>">
+								</div>
+							</div>
+
+							<?php $rWeakLines = PasswordPolicy::scan(PasswordPolicy::length($rSettings)); ?>
+							<div class="form-group row mb-4">
+								<label class="col-md-4 col-form-label"><?= $language::get('weak_line_passwords') ?></label>
+								<div class="col-md-8">
+									<?php if ($rWeakLines === []): ?>
+										<span class="text-success"><?= $language::get('weak_line_passwords_none') ?></span>
+									<?php else: ?>
+										<div class="mb-1 text-warning"><?= $language::get('weak_line_passwords_count', ['{num}' => (string) count($rWeakLines)]) ?></div>
+										<div style="max-height: 220px; overflow-y: auto;">
+											<table class="table table-sm mb-0">
+												<?php foreach (array_slice($rWeakLines, 0, 500) as $rWeak): ?>
+													<tr>
+														<td><?= htmlspecialchars($rWeak['username']) ?></td>
+														<td class="text-body-secondary"><?= htmlspecialchars($rWeak['reason']) ?></td>
+														<td class="text-end"><a href="line?id=<?= (int) $rWeak['id'] ?>" target="_blank" class="btn btn-xs btn-label-primary"><?= $language::get('weak_line_passwords_change') ?></a></td>
+													</tr>
+												<?php endforeach; ?>
+											</table>
+										</div>
+									<?php endif; ?>
 								</div>
 							</div>
 

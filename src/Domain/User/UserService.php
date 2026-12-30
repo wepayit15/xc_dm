@@ -10,6 +10,8 @@ use XcVm\Core\Util\AdminHelpers;
 use XcVm\Core\Validation\InputValidator;
 use XcVm\Domain\Line\LineService;
 use XcVm\Infrastructure\Database\DatabaseAware;
+use XcVm\Domain\Security\PasswordPolicy;
+use XcVm\Core\Config\SettingsManager;
 
 /**
  * UserService — user service
@@ -224,6 +226,9 @@ class UserService {
 
 				if (!QueryHelper::checkExists('users', 'username', $rArray['username'], 'id', $rData['edit'] ?? null)) {
 					if ((string) $rData['password'] !== '') {
+						if (!PasswordPolicy::allowed(SettingsManager::getAll(), $rData['password'], (string) $rArray['username'])) {
+							return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
+						}
 						$rArray['password'] = Authenticator::hashPassword($rData['password']);
 					}
 
@@ -328,6 +333,9 @@ class UserService {
 		}
 
 		if ((string) $rData['password'] !== '') {
+			if (!PasswordPolicy::allowed(SettingsManager::getAll(), $rData['password'], (string) ($rUserInfo['username'] ?? ''))) {
+				return ['status' => STATUS_INVALID_PASSWORD];
+			}
 			$rPassword = Authenticator::hashPassword($rData['password']);
 		} else {
 			$rPassword = $rUserInfo['password'];

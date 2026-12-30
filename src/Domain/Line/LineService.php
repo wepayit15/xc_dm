@@ -15,6 +15,7 @@ use XcVm\Domain\Device\MagService;
 use XcVm\Domain\Stream\ConnectionTracker;
 use XcVm\Domain\User\UserRepository;
 use XcVm\Infrastructure\Database\DatabaseAware;
+use XcVm\Domain\Security\PasswordPolicy;
 
 /**
  * LineService — line service
@@ -209,7 +210,7 @@ class LineService {
 			}
 
 			if (strlen($rData['password']) == 0) {
-				$rArray['password'] = AdminHelpers::generateString(10);
+				$rArray['password'] = PasswordPolicy::generate(SettingsManager::getAll());
 			}
 
 			// Neither holds the separator of the line's playback addresses; a
@@ -218,7 +219,7 @@ class LineService {
 				return ['status' => STATUS_INVALID_USERNAME, 'data' => $rData];
 			}
 
-			if (!self::credentialAllowed($rArray['password'], $rLine['password'] ?? null)) {
+			if (!self::credentialAllowed($rArray['password'], $rLine['password'] ?? null) || !PasswordPolicy::allowed(SettingsManager::getAll(), $rArray['password'], $rArray['username'], $rLine['password'] ?? null)) {
 				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
 			}
 

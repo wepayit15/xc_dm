@@ -43,10 +43,12 @@ final class Alerts {
 		'cluster' => ['A load balancer needs attention', null, 5, 1],
 		'archive' => ['Catch-up is not recording', null, 10, 1],
 		'unblock_request' => ['A reseller asks to unblock an address', null, 0, 1],
+		'admin_login' => ['An admin logs in from a new network', null, 0, 1],
+		'admin_failed' => ['Admin logins keep failing', null, 0, 1],
 	];
 
 	/** Rules sent at once by notify() when something happens, not watched by run(): no minutes. */
-	public const EVENTS = ['unblock_request'];
+	public const EVENTS = ['unblock_request', 'admin_login', 'admin_failed'];
 
 	/** Seconds a subject that fired is not announced again. */
 	public const QUIET = 900;

@@ -20,6 +20,7 @@ use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Util\AdminHelpers;
 use XcVm\Domain\User\UserRepository;
 use XcVm\Core\Util\LayoutRenderer;
+use XcVm\Domain\Security\PasswordPolicy;
 
 $rIsEdit  = isset($rUser);
 $rCost    = (float) $rPermissions['create_sub_resellers_price'];
@@ -27,7 +28,7 @@ $rNoFunds = !$rIsEdit && ($rUserInfo['credits'] - $rCost < 0);
 
 // Numeric status -> user message map (mirrors the legacy callbackForm 'user' switch).
 $rStatusMessages = [
-    STATUS_INVALID_PASSWORD     => 'Password is too short! It must be at least ' . intval($rPermissions['minimum_password_length']) . ' characters long.',
+    STATUS_INVALID_PASSWORD     => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : 'Password is too short! It must be at least ' . intval($rPermissions['minimum_password_length']) . ' characters long.'),
     STATUS_INVALID_USERNAME     => 'Username is too short! It must be at least ' . intval($rPermissions['minimum_username_length']) . ' characters long.',
     STATUS_INSUFFICIENT_CREDITS => 'You do not have enough credits to make this purchase.',
     STATUS_INVALID_SUBRESELLER  => 'You are not set up to create subresellers. Please open a ticket.',

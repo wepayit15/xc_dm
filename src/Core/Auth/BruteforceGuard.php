@@ -9,6 +9,7 @@ use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Util\AtomicFile;
 use XcVm\Core\Util\NetworkUtils;
 use XcVm\Domain\Security\BlocklistService;
+use XcVm\Domain\Security\LoginGuard;
 use XcVm\Domain\Server\ServerRepository;
 use XcVm\Infrastructure\Database\DatabaseFactory;
 use XcVm\Infrastructure\Signal\SignalQueue;
@@ -296,6 +297,16 @@ class BruteforceGuard {
 					self::blockIP((string) $from, 'BRUTEFORCE MAC BLACKLIST', $useCachedMode);
 				}
 				return;
+			}
+		}
+
+		// The line-login guard counts wrong logins on its own, whatever the
+		// attempt limits below say (LoginGuard, setting login_guard).
+		if ($username && !$mac && LoginGuard::enabled($settings)) {
+			$guardIP = $ip ?: self::getUserIP();
+			$guardExclude = array_filter(array_unique(explode(',', $settings['flood_ips_exclude'] ?? '')));
+			if (filter_var($guardIP, FILTER_VALIDATE_IP) && !in_array($guardIP, self::getAllowedIPs()) && !in_array($guardIP, $guardExclude)) {
+				LoginGuard::wrong($settings, (string) $guardIP, (string) $username, $password);
 			}
 		}
 

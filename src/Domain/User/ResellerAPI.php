@@ -20,6 +20,7 @@ use XcVm\Domain\Line\LineService;
 use XcVm\Domain\Line\PackageService;
 use XcVm\Domain\Server\ServerRepository;
 use XcVm\Infrastructure\Database\DatabaseAware;
+use XcVm\Domain\Security\PasswordPolicy;
 
 /**
  * Reseller API handler
@@ -145,7 +146,7 @@ class ResellerAPI {
 
 		if (0 >= strlen($rData['email']) || filter_var($rData['email'], FILTER_VALIDATE_EMAIL)) {
 			if ((string) $rData['password'] !== '') {
-				if (strlen($rData['password']) >= intval(self::$rPermissions['minimum_password_length'])) {
+				if (strlen($rData['password']) >= intval(self::$rPermissions['minimum_password_length']) && PasswordPolicy::allowed(SettingsManager::getAll(), $rData['password'], (string) self::$rUserInfo['username'])) {
 					$rPassword = Authenticator::hashPassword($rData['password']);
 				} else {
 					return ['status' => STATUS_INVALID_PASSWORD];
@@ -250,7 +251,7 @@ class ResellerAPI {
 			$rUserArray['username'] = $rUser;
 		}
 		if (!empty(self::$rPermissions['allow_change_password']) && $rPass !== '' && $rPass !== (string) $rUserArray['password']) {
-			if (strlen($rPass) < (int) self::$rPermissions['minimum_password_length'] || !LineService::credentialAllowed($rPass, (string) $rUserArray['password'])) {
+			if (strlen($rPass) < (int) self::$rPermissions['minimum_password_length'] || !LineService::credentialAllowed($rPass, (string) $rUserArray['password']) || !PasswordPolicy::allowed(SettingsManager::getAll(), $rPass, (string) $rUserArray['username'], (string) $rUserArray['password'])) {
 				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
 			}
 			$rUserArray['password'] = $rPass;
@@ -284,7 +285,7 @@ class ResellerAPI {
 				$rArray['theme_type'] = self::$rSettings['mag_default_type'];
 				$rUserArray = QueryHelper::verifyPostTable('lines', $rData);
 				$rUserArray['username'] = AdminHelpers::generateString(32);
-				$rUserArray['password'] = AdminHelpers::generateString(32);
+				$rUserArray['password'] = PasswordPolicy::generate(SettingsManager::getAll(), 32);
 				$rUserArray['created_at'] = time();
 				unset($rArray['mag_id'], $rUserArray['id']);
 			}
@@ -650,7 +651,7 @@ class ResellerAPI {
 				$rArray = QueryHelper::verifyPostTable('enigma2_devices', $rData);
 				$rUserArray = QueryHelper::verifyPostTable('lines', $rData);
 				$rUserArray['username'] = AdminHelpers::generateString(32);
-				$rUserArray['password'] = AdminHelpers::generateString(32);
+				$rUserArray['password'] = PasswordPolicy::generate(SettingsManager::getAll(), 32);
 				$rUserArray['created_at'] = time();
 				unset($rArray['device_id'], $rUserArray['id']);
 			}
@@ -994,12 +995,12 @@ class ResellerAPI {
 				if (isset($rArray['id'])) {
 					$rData['password'] = '';
 				} else {
-					$rData['password'] = AdminHelpers::generateString((10 < self::$rPermissions['minimum_password_length'] ? self::$rPermissions['minimum_password_length'] : 10));
+					$rData['password'] = PasswordPolicy::generate(SettingsManager::getAll(), max(10, (int) self::$rPermissions['minimum_password_length']));
 				}
 			}
 
 			if (strlen($rData['username']) >= self::$rPermissions['minimum_username_length'] || (isset($rData['edit']) && strlen($rData['username']) == 0)) {
-				if (strlen($rData['password']) >= self::$rPermissions['minimum_password_length'] || (isset($rData['edit']) && strlen($rData['password']) == 0)) {
+				if ((strlen($rData['password']) >= self::$rPermissions['minimum_password_length'] && PasswordPolicy::allowed(SettingsManager::getAll(), $rData['password'], (string) ($rData['username'] !== '' ? $rData['username'] : ($rArray['username'] ?? '')))) || (isset($rData['edit']) && strlen($rData['password']) == 0)) {
 					// An edit that sends no name keeps the one the user has.
 					if (isset($rArray['id']) && strlen($rData['username']) == 0) {
 						$rData['username'] = $rArray['username'];
@@ -1379,7 +1380,7 @@ class ResellerAPI {
 
 			if (strlen($rData['password']) == 0) {
 				if (!isset($rData['edit'])) {
-					$rData['password'] = AdminHelpers::generateString((10 < self::$rPermissions['minimum_password_length'] ? self::$rPermissions['minimum_password_length'] : 10));
+					$rData['password'] = PasswordPolicy::generate(SettingsManager::getAll(), max(10, (int) self::$rPermissions['minimum_password_length']));
 				} else {
 					$rData['password'] = $rArray['password'];
 				}
@@ -1397,7 +1398,7 @@ class ResellerAPI {
 				return ['status' => STATUS_INVALID_USERNAME, 'data' => $rData];
 			}
 
-			if (!LineService::credentialAllowed($rData['password'], $rOrigCredentials['password'])) {
+			if (!LineService::credentialAllowed($rData['password'], $rOrigCredentials['password']) || !PasswordPolicy::allowed(SettingsManager::getAll(), $rData['password'], $rData['username'] !== '' ? $rData['username'] : $rOrigCredentials['username'], $rOrigCredentials['password'] !== '' ? $rOrigCredentials['password'] : null)) {
 				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
 			}
 

@@ -11,6 +11,7 @@ use XcVm\Domain\Bouquet\BouquetService;
 use XcVm\Domain\Line\LineRepository;
 use XcVm\Domain\Line\LineService;
 use XcVm\Domain\User\UserRepository;
+use XcVm\Domain\Security\PasswordPolicy;
 
 /**
  * MagService — mag service
@@ -255,7 +256,7 @@ class MagService {
 			}
 
 			if (strlen($rUserArray['password']) == 0) {
-				$rUserArray['password'] = AdminHelpers::generateString(32);
+				$rUserArray['password'] = PasswordPolicy::generate(SettingsManager::getAll(), 32);
 			}
 
 			// Neither holds the separator of the line's playback addresses; the
@@ -264,7 +265,7 @@ class MagService {
 				return ['status' => STATUS_INVALID_USERNAME, 'data' => $rData];
 			}
 
-			if (!LineService::credentialAllowed($rUserArray['password'], $rUser['password'] ?? null)) {
+			if (!LineService::credentialAllowed($rUserArray['password'], $rUser['password'] ?? null) || !PasswordPolicy::allowed(SettingsManager::getAll(), $rUserArray['password'], $rUserArray['username'], $rUser['password'] ?? null)) {
 				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
 			}
 

@@ -5,6 +5,7 @@ namespace XcVm\Core\Auth;
 use XcVm\Core\Logging\Logger;
 use XcVm\Core\Util\NetworkUtils;
 use XcVm\Domain\User\UserRepository;
+use XcVm\Domain\Security\AdminLoginAlert;
 
 /**
  * Authenticator — authenticator
@@ -104,6 +105,10 @@ class Authenticator {
 			// Always recorded, whatever save_login_logs says: these rows are what
 			// the login flood limit counts (loginFloodExceeded).
 			$db->query("INSERT INTO `login_logs`(`type`, `access_code`, `user_id`, `status`, `login_ip`, `date`) VALUES('ADMIN', ?, 0, ?, ?, ?);", $rAccessCode['id'] ?? null, 'INVALID_LOGIN', $rIP, time());
+			// Wrong admin logins that keep coming are told on the alert channels (rule admin_failed).
+			if (class_exists(AdminLoginAlert::class)) {
+				AdminLoginAlert::failed();
+			}
 			return ['status' => STATUS_FAILURE];
 		}
 
@@ -138,6 +143,11 @@ class Authenticator {
 			$_SESSION['ip'] = $rIP;
 			$_SESSION['code'] = AuthRepository::getCurrentCode();
 			$_SESSION['verify'] = md5($rUserInfo['username'] . '||' . $rCrypt);
+
+			// The password was accepted from a network this account has not used: told (rule admin_login).
+			if (class_exists(AdminLoginAlert::class)) {
+				AdminLoginAlert::accepted($rUserInfo, (string) $rIP);
+			}
 
 			// An account with two factors, or whose group requires them, is held until its code.
 			if (TwoFactor::hold('admin', $rUserInfo, $rPermissions, isset($rAccessCode['id']) ? (int) $rAccessCode['id'] : null)) {

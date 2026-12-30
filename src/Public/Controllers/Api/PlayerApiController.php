@@ -9,6 +9,7 @@ use XcVm\Core\Logging\RefusalLog;
 use XcVm\Core\Util\Encryption;
 use XcVm\Core\Util\ImageUtils;
 use XcVm\Domain\Line\ActiveCodeService;
+use XcVm\Domain\Security\LoginGuard;
 use XcVm\Domain\Stream\CategoryService;
 use XcVm\Domain\Stream\StreamSorter;
 use XcVm\Domain\User\UserRepository;
@@ -227,6 +228,11 @@ class PlayerApiController {
 					}
 				}
 			}
+		}
+
+		// A guessing address is answered as if this login were wrong too (LoginGuard).
+		if ($rUserInfo && LoginGuard::refuse($rSettings, $rUserInfo, (string) $rIP)) {
+			$rUserInfo = null;
 		}
 
 		ini_set('memory_limit', -1);

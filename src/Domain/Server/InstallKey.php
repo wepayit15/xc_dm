@@ -21,7 +21,8 @@ final class InstallKey {
 	public const FILE = 'install_ed25519';
 
 	public static function dir(): string {
-		return CONFIG_PATH . 'ssh/';
+		// Without CONFIG_PATH (a bare API test) there is no key folder: no key.
+		return (defined('CONFIG_PATH') ? CONFIG_PATH : '/nonexistent/') . 'ssh/';
 	}
 
 	public static function privatePath(?string $rDir = null): string {

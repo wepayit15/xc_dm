@@ -50,6 +50,7 @@ use XcVm\Domain\Vod\VodM3uImport;
 use XcVm\Domain\Vod\SeriesService;
 use XcVm\Domain\Vod\TMDbService;
 use XcVm\Infrastructure\Bootstrap\AdminScopeBootstrap;
+use XcVm\Domain\Security\PasswordPolicy;
 
 // Legacy standalone entry: nginx can map /CODE/post.php straight to this file
 // (a `location ~ \.php$` with SCRIPT_FILENAME=$request_filename), bypassing the
@@ -213,6 +214,9 @@ if (1 < $rICount) { ?>
 							case "STATUS_INVALID_EMAIL":
 								showError("Please enter a valid email address.");
 								break;
+							case "STATUS_INVALID_PASSWORD":
+								showError(<?= json_encode(PasswordPolicy::describe(SettingsManager::getAll())) ?>);
+								break;
 							default:
 								showError("An error occured while processing your request.");
 								break;
@@ -233,6 +237,9 @@ if (1 < $rICount) { ?>
 						switch (window.rErrors[rData.status]) {
 							case "STATUS_INVALID_GROUP":
 								showError("Please select a member group.");
+								break;
+							case "STATUS_INVALID_PASSWORD":
+								showError(<?= json_encode(PasswordPolicy::describe(SettingsManager::getAll())) ?>);
 								break;
 							case "STATUS_EXISTS_USERNAME":
 								showError("The username you selected already exists. Please use another.");

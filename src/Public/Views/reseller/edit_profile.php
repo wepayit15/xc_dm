@@ -14,6 +14,8 @@
 use XcVm\Core\Enum\Theme;
 use XcVm\Core\Reference\UiReference;
 use XcVm\Core\Util\LayoutRenderer;
+use XcVm\Domain\Security\PasswordPolicy;
+use XcVm\Core\Config\SettingsManager;
 
 ?>
 
@@ -33,7 +35,7 @@ use XcVm\Core\Util\LayoutRenderer;
         <form id="profile-form">
             <div class="row mb-3">
                 <label class="col-md-3 col-form-label" for="password"><?= $language::get('change_password'); ?></label>
-                <div class="col-md-9"><input type="text" class="form-control" id="password" name="password" value="" autocomplete="new-password"></div>
+                <div class="col-md-9"><input type="text" class="form-control" id="password" name="password" value="" autocomplete="new-password"><?php if (PasswordPolicy::enabled(SettingsManager::getAll())): ?><small class="text-body-secondary"><?= htmlspecialchars(PasswordPolicy::describe(SettingsManager::getAll())) ?></small><?php endif; ?></div>
             </div>
             <div class="row mb-3">
                 <label class="col-md-3 col-form-label" for="email"><?= $language::get('email_address'); ?></label>

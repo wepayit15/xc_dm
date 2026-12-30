@@ -24,6 +24,8 @@ use XcVm\Domain\Bouquet\BouquetService;
 use XcVm\Domain\Line\PackageService;
 use XcVm\Domain\User\UserRepository;
 use XcVm\Core\Util\LayoutRenderer;
+use XcVm\Domain\Security\PasswordPolicy;
+use XcVm\Core\Config\SettingsManager;
 
 $rIsEdit  = isset($rLine);
 $rIsTrial = isset($rRequest['trial']);
@@ -87,7 +89,7 @@ $rStatusMessages = [
     STATUS_NO_BOUQUETS          => $language::get('renewal_no_bouquets'),
     // One answer for two rules: the group's minimum length, and the character neither can hold.
     STATUS_INVALID_USERNAME     => $language::get('line_username_rule', ['{num}' => (string) intval($rPermissions['minimum_username_length'])]),
-    STATUS_INVALID_PASSWORD     => $language::get('line_password_rule', ['{num}' => (string) intval($rPermissions['minimum_password_length'])]),
+    STATUS_INVALID_PASSWORD     => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : $language::get('line_password_rule', ['{num}' => (string) intval($rPermissions['minimum_password_length'])])),
     STATUS_EXISTS_USERNAME      => 'The username you selected already exists. Please use another.',
 ];
 ?>

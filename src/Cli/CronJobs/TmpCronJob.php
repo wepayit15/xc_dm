@@ -6,6 +6,7 @@ use XcVm\Cli\CommandInterface;
 use XcVm\Cli\CronTrait;
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Process\ProcessManager;
+use XcVm\Domain\Security\LoginGuard;
 
 /**
  * TmpCronJob — tmp cron job
@@ -110,6 +111,9 @@ class TmpCronJob implements CommandInterface {
 				}
 			}
 		}
+
+		// The line-login guard keeps its counts and marks longer than ten minutes, in its own folder.
+		LoginGuard::purge();
 
 		clearstatcache();
 		@unlink($this->rIdentifier);

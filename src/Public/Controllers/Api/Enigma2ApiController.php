@@ -13,6 +13,8 @@ use XcVm\Domain\Stream\CategoryService;
 use XcVm\Domain\Stream\StreamSorter;
 use XcVm\Domain\User\UserRepository;
 use XcVm\Infrastructure\Database\DatabaseFactory;
+use XcVm\Domain\Security\LoginGuard;
+use XcVm\Core\Util\NetworkUtils;
 
 class Enigma2ApiController {
 	private bool $deny = true;
@@ -84,6 +86,10 @@ class Enigma2ApiController {
 		}
 
 		$this->userInfo = UserRepository::getUserInfo(null, $this->username, $this->password, true, false);
+		// A guessing address is answered as if this login were wrong too (LoginGuard).
+		if ($this->userInfo && LoginGuard::refuse(SettingsManager::getAll() ?: ($GLOBALS['rSettings'] ?? []), $this->userInfo, NetworkUtils::getUserIP())) {
+			$this->userInfo = null;
+		}
 
 		if (!$this->userInfo) {
 			BruteforceGuard::checkBruteforce(null, null, $this->username, false, $this->password);

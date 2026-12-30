@@ -12,6 +12,7 @@ use XcVm\Core\Util\NetworkUtils;
 use XcVm\Domain\Line\ActiveCodeService;
 use XcVm\Domain\User\UserRepository;
 use XcVm\Public\Controllers\PlayerV2\PlayerLogoutController;
+use XcVm\Domain\Security\LoginGuard;
 
 /**
  * PlayerLoginController — Handles multi-mode login for Web Player V2.
@@ -249,6 +250,10 @@ class PlayerLoginController {
 		$rIP = NetworkUtils::getUserIP();
 		$rCountryCode = GeoIP::getCountry($rIP)['country']['iso_code'] ?? '';
 		$rUserInfo = UserRepository::getUserInfo(null, $username, $password, true);
+		// A guessing address is answered as if this login were wrong too (LoginGuard).
+		if ($rUserInfo && LoginGuard::refuse(SettingsManager::getAll() ?: ($GLOBALS['rSettings'] ?? []), $rUserInfo, (string) $rIP)) {
+			$rUserInfo = null;
+		}
 		$rUserAgent = empty($_SERVER['HTTP_USER_AGENT']) ? '' : htmlspecialchars(trim($_SERVER['HTTP_USER_AGENT']));
 
 		if (!$rUserInfo) {
