@@ -103,6 +103,8 @@ if ($rIsEdit && !empty($rUser['custom_data'])) {
                         </div>
                     </div>
 
+                    <?php $rAppLineHidden = $rPairId > 0; require __DIR__ . '/partials/app_line.php'; ?>
+
                     <div id="linked_info">
                         <div class="mb-6">
                             <label class="form-label" for="member_id"><?= $language::get('owner'); ?></label>
@@ -370,7 +372,7 @@ LayoutRenderer::renderFooter('admin');
     (function() {
         var errText = <?= json_encode($language::get('error_occured')); ?>;
         // The refusals the save answers with a status of their own.
-        var statusText = <?= json_encode([STATUS_INVALID_USERNAME => $language::get('line_username_no_slash'), STATUS_INVALID_PASSWORD => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : $language::get('line_password_no_slash'))]); ?>;
+        var statusText = <?= json_encode([STATUS_EXISTS_USERNAME => $language::get('app_line_username_taken'), STATUS_INVALID_USERNAME => $language::get('line_username_no_slash'), STATUS_INVALID_PASSWORD => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : $language::get('line_password_no_slash'))]); ?>;
         var $ = window.jQuery;
 
         // select2 owner (registered users) + paired-user (all lines) remote search,

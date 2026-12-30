@@ -134,6 +134,8 @@ $rStatusMessages = [
                             <input type="text" class="form-control" id="mac" name="mac" value="<?= isset($rDevice) ? htmlspecialchars((string) $rDevice['mac'], ENT_QUOTES) : ''; ?>">
                         </div>
 
+                        <?php $rAppLineHidden = $rIsTrial || ($rIsEdit && !empty($rLine['pair_id'])) || ($rIsEdit && !empty($rLine['is_trial'])); require __DIR__ . '/../admin/partials/app_line.php'; ?>
+
                         <?php // A new trial is held by the reseller that makes it: there is no owner to pick.
                         if (count($rPermissions['all_reports']) > 0 && ($rIsEdit || !$rIsTrial)): ?>
                             <div class="mb-6">

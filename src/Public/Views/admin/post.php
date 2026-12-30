@@ -1713,6 +1713,12 @@ if (1 < $rICount) { ?>
 				$rReturn = MagService::process($rData);
 
 				if ($rReturn['status'] == STATUS_SUCCESS) {
+					// XC_DM v087: an app line was made with the device: show it (username, password).
+					if (!empty($rReturn['data']['app_line_id'])) {
+						echo json_encode(array('result' => true, 'location' => 'line?id=' . intval($rReturn['data']['app_line_id']), 'status' => $rReturn['status']));
+						exit();
+					}
+
 					if (isset($rData['edit']) && AdminHelpers::getPageFromURL($rReferer) == 'mags') {
 						echo json_encode(array('result' => true, 'location' => $rReferer, 'status' => $rReturn['status']));
 
@@ -1730,6 +1736,12 @@ if (1 < $rICount) { ?>
 				$rReturn = EnigmaService::process($rData);
 
 				if ($rReturn['status'] == STATUS_SUCCESS) {
+					// XC_DM v087: an app line was made with the device: show it (username, password).
+					if (!empty($rReturn['data']['app_line_id'])) {
+						echo json_encode(array('result' => true, 'location' => 'line?id=' . intval($rReturn['data']['app_line_id']), 'status' => $rReturn['status']));
+						exit();
+					}
+
 					if (isset($rData['edit']) && AdminHelpers::getPageFromURL($rReferer) == 'enigmas') {
 						echo json_encode(array('result' => true, 'location' => $rReferer, 'status' => $rReturn['status']));
 

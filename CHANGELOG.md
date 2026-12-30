@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v087 (2026-12-30)
+
+- **An app line made with a MAG or Enigma2 device** (`Domain/Device/PairedLine`). The Add/Edit MAG and Enigma2 windows, for the admin and for resellers, have **"Also create an app line"**: an app username and password (each made for you when left empty: a 10-character username no line has, a password that meets the strong-password rule). On save the panel stores an ordinary line, a copy of the device's line as the window saves it (package, bouquets, expiry, owner, countries, card price, connections), and pairs the device to it, so the device follows the line from then on and renewing the line renews both. A reseller pays the package once, with the device; the line and the device are stored in one transaction, or neither. The window then opens the new line, with its username and password. Shown only while the device has no paired line and is no trial; a paired line picked in the admin window replaces it.
+- The app line's username and password get the checks a line's have: the reseller group's minimum lengths, the characters playback addresses can carry, a username no other line has (a new message in the admin device windows), the strong-password rule.
+- Nothing here runs when a channel starts.
+- Tests: `PairedLineTest` (asked for or not, credentials made or checked, the copy of the device's line as an ordinary unpaired line, undone when the device is not saved).
+
 ## v086 (2026-12-30)
 
 - **Each line has its own card price** (`Domain/Payment/LinePlan`). On the line's edit page (Details tab, "Card price") the admin enters an amount and picks **per month** or **per year**; empty means the default card price, which the Payments page sets (10.00 per month). A monthly line can pay 1, 2, 3, 6 or 12 months, its amount times the months; a yearly line pays 12 months, its amount. Mass edit sets the card price of many lines at once, and the lines list shows each line's own price (or "default").

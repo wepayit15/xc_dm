@@ -370,6 +370,22 @@ class MagService {
 					$rUserArray = \XcVm\Domain\Stream\CategoryTemplateService::applyCustomData($rData, $rUserArray);
 					$rUserArray = \XcVm\Domain\Bouquet\ResellerBouquetPolicy::constrainOwner($rUserArray, $db);
 
+					// XC_DM v087: "Also create an app line": an ordinary line made as a
+					// copy of this device's, the device paired to it (PairedLine).
+					$rAppLineID = null;
+					if (PairedLine::wanted($rData) && empty($rUserArray['pair_id'])) {
+						[$rBad, $rAppUser, $rAppPass] = PairedLine::credentials($rData);
+						if ($rBad !== null) {
+							return ['status' => $rBad, 'data' => $rData];
+						}
+						$rAppLineID = PairedLine::create($rUserArray, $rAppUser, $rAppPass);
+						if ($rAppLineID === null) {
+							return ['status' => STATUS_FAILURE, 'data' => $rData];
+						}
+						$rUserArray['pair_id'] = $rAppLineID;
+						$rDevice['user']['pair_id'] = $rAppLineID;
+					}
+
 					$rPrepare = QueryHelper::prepareArray($rUserArray);
 
 					$rQuery = 'REPLACE INTO `lines`(' . $rPrepare['columns'] . ') VALUES(' . $rPrepare['placeholder'] . ');';
@@ -400,7 +416,7 @@ class MagService {
 								LineService::updateLineSignal($rDevice['user']['pair_id']);
 							}
 
-							return ['status' => STATUS_SUCCESS, 'data' => ['insert_id' => $rInsertID]];
+							return ['status' => STATUS_SUCCESS, 'data' => ['insert_id' => $rInsertID, 'app_line_id' => $rAppLineID]];
 						}
 
 						if (!isset($rData['edit'])) {
@@ -408,6 +424,7 @@ class MagService {
 						}
 					}
 
+					PairedLine::discard($rAppLineID);
 					return ['status' => STATUS_FAILURE, 'data' => $rData];
 				}
 

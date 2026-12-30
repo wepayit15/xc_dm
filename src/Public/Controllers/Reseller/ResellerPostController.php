@@ -81,6 +81,11 @@ class ResellerPostController extends BaseResellerController {
 			case 'mag':
 				$rReturn = ResellerAPI::processMAG($rData);
 				if ($rReturn['status'] == STATUS_SUCCESS) {
+					// XC_DM v087: an app line was made with the device: show it (username, password).
+					if (!empty($rReturn['data']['app_line_id'])) {
+						echo json_encode(['result' => true, 'location' => 'line?id=' . intval($rReturn['data']['app_line_id']), 'status' => $rReturn['status']]);
+						exit();
+					}
 					echo json_encode(['result' => true, 'location' => 'mags?status=' . intval($rReturn['status']), 'status' => $rReturn['status']]);
 					exit();
 				}
@@ -90,6 +95,11 @@ class ResellerPostController extends BaseResellerController {
 			case 'enigma':
 				$rReturn = ResellerAPI::processEnigma($rData);
 				if ($rReturn['status'] == STATUS_SUCCESS) {
+					// XC_DM v087: an app line was made with the device: show it (username, password).
+					if (!empty($rReturn['data']['app_line_id'])) {
+						echo json_encode(['result' => true, 'location' => 'line?id=' . intval($rReturn['data']['app_line_id']), 'status' => $rReturn['status']]);
+						exit();
+					}
 					echo json_encode(['result' => true, 'location' => 'enigmas?status=' . intval($rReturn['status']), 'status' => $rReturn['status']]);
 					exit();
 				}

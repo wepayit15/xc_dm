@@ -21,6 +21,7 @@ use XcVm\Domain\Line\PackageService;
 use XcVm\Domain\Server\ServerRepository;
 use XcVm\Infrastructure\Database\DatabaseAware;
 use XcVm\Domain\Security\PasswordPolicy;
+use XcVm\Domain\Device\PairedLine;
 
 /**
  * Reseller API handler
@@ -53,7 +54,7 @@ class ResellerAPI {
 	 * @return array Action result.
 	 */
 	public static function processData(string $rType, array $rData) {
-		$rArray = ['line' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'username', 'password', 'member_id', 'package', 'contact', 'telegram', 'reseller_notes', 'allowed_ips', 'allowed_ua', 'bypass_ua', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'mag' => ['ua_policy_present', 'lock_user_agent', 'allowed_user_agents', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'parent_password', 'sn', 'stb_type', 'image_version', 'hw_version', 'device_id', 'device_id2', 'ver', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'enigma' => ['edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'modem_mac', 'local_ip', 'enigma_version', 'cpu', 'lversion', 'token', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'user' => ['edit', 'username', 'password', 'owner_id', 'email', 'reseller_dns', 'notes', 'member_group_id'], 'ticket' => ['edit', 'message', 'title', 'respond'], 'profile' => ['email', 'password', 'api_key', 'reseller_dns', 'theme', 'hue', 'timezone', 'lang']];
+		$rArray = ['line' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'username', 'password', 'member_id', 'package', 'contact', 'telegram', 'reseller_notes', 'allowed_ips', 'allowed_ua', 'bypass_ua', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'mag' => ['create_app_line', 'app_username', 'app_password', 'ua_policy_present', 'lock_user_agent', 'allowed_user_agents', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'parent_password', 'sn', 'stb_type', 'image_version', 'hw_version', 'device_id', 'device_id2', 'ver', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'enigma' => ['create_app_line', 'app_username', 'app_password', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'modem_mac', 'local_ip', 'enigma_version', 'cpu', 'lversion', 'token', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'user' => ['edit', 'username', 'password', 'owner_id', 'email', 'reseller_dns', 'notes', 'member_group_id'], 'ticket' => ['edit', 'message', 'title', 'respond'], 'profile' => ['email', 'password', 'api_key', 'reseller_dns', 'theme', 'hue', 'timezone', 'lang']];
 
 		foreach ($rData as $rKey => $rValue) {
 			if (!in_array($rKey, $rArray[$rType])) {
@@ -526,12 +527,32 @@ class ResellerAPI {
 						return ['status' => STATUS_NO_BOUQUETS, 'error' => \XcVm\Core\Localization\Translator::get('renewal_no_bouquets'), 'data' => $rData];
 					}
 
+					// XC_DM v087: "Also create an app line" (PairedLine): its username and
+					// password are checked before anything is sold. Not for a trial, which
+					// is never paired.
+					$rAppCredentials = null;
+					if (PairedLine::wanted($rData) && empty($rUserArray['pair_id']) && empty($rUserArray['is_trial'])) {
+						$rAppCredentials = PairedLine::credentials($rData, (int) self::$rPermissions['minimum_username_length'], (int) self::$rPermissions['minimum_password_length']);
+						if ($rAppCredentials[0] !== null) {
+							return ['status' => $rAppCredentials[0], 'data' => $rData];
+						}
+					}
+
 					if (isset($rPackage) && !UserCredits::debit(self::$rUserInfo['id'], $rCost)) {
 						return ['status' => STATUS_INSUFFICIENT_CREDITS, 'data' => $rData];
 					}
 
 					// The line and its device row are stored together, or neither is.
 					$rOwn = !$db->isInTransaction() && $db->beginTransaction();
+
+					// The app line is stored in the same transaction, and paid with the device.
+					$rAppLineID = null;
+					if ($rAppCredentials !== null) {
+						$rAppLineID = PairedLine::create($rUserArray, $rAppCredentials[1], $rAppCredentials[2]);
+						if ($rAppLineID !== null) {
+							$rUserArray['pair_id'] = $rAppLineID;
+						}
+					}
 
 					if (self::storeLine($rUserArray, $rExpDate, $rOriginalLine)) {
 						$rInsertID = ($rUserArray['id'] ?? $db->last_insert_id());
@@ -557,6 +578,9 @@ class ResellerAPI {
 
 							MagService::syncLineDevices($rArray['user_id']);
 							SignalDispatcher::cache(intval(SERVER_ID), ['type' => 'update_line', 'id' => $rArray['user_id']], false, false, $db);
+							if ($rAppLineID !== null) {
+								SignalDispatcher::cache(intval(SERVER_ID), ['type' => 'update_line', 'id' => $rAppLineID], false, false, $db);
+							}
 							self::logForcedCountryChange('mag', $rInsertID, $rOriginalLine, $rUserArray);
 
 							if (isset($rPackage)) {
@@ -573,7 +597,7 @@ class ResellerAPI {
 								$db->query("INSERT INTO `users_logs`(`owner`, `type`, `action`, `log_id`, `package_id`, `cost`, `credits_after`, `date`, `deleted_info`) VALUES(?, 'mag', ?, ?, null, ?, ?, ?, ?);", self::$rUserInfo['id'], 'edit', $rInsertID, 0, self::$rUserInfo['credits'], time(), json_encode($rData));
 							}
 
-							return ['status' => STATUS_SUCCESS, 'data' => ['insert_id' => $rInsertID]];
+							return ['status' => STATUS_SUCCESS, 'data' => ['insert_id' => $rInsertID, 'app_line_id' => $rAppLineID]];
 						}
 						if (!isset($rData['edit'])) {
 							$db->query('DELETE FROM `lines` WHERE `id` = ?;', $rInsertID);
@@ -582,6 +606,8 @@ class ResellerAPI {
 
 					if ($rOwn) {
 						$db->rollback();
+					} else {
+						PairedLine::discard($rAppLineID);
 					}
 
 					// Nothing was sold: the price goes back.
@@ -867,12 +893,32 @@ class ResellerAPI {
 					}
 					$rUserArray = \XcVm\Domain\Stream\CategoryTemplateService::applyCustomData($rData, $rUserArray);
 
+					// XC_DM v087: "Also create an app line" (PairedLine): its username and
+					// password are checked before anything is sold. Not for a trial, which
+					// is never paired.
+					$rAppCredentials = null;
+					if (PairedLine::wanted($rData) && empty($rUserArray['pair_id']) && empty($rUserArray['is_trial'])) {
+						$rAppCredentials = PairedLine::credentials($rData, (int) self::$rPermissions['minimum_username_length'], (int) self::$rPermissions['minimum_password_length']);
+						if ($rAppCredentials[0] !== null) {
+							return ['status' => $rAppCredentials[0], 'data' => $rData];
+						}
+					}
+
 					if (isset($rPackage) && !UserCredits::debit(self::$rUserInfo['id'], $rCost)) {
 						return ['status' => STATUS_INSUFFICIENT_CREDITS, 'data' => $rData];
 					}
 
 					// The line and its device row are stored together, or neither is.
 					$rOwn = !$db->isInTransaction() && $db->beginTransaction();
+
+					// The app line is stored in the same transaction, and paid with the device.
+					$rAppLineID = null;
+					if ($rAppCredentials !== null) {
+						$rAppLineID = PairedLine::create($rUserArray, $rAppCredentials[1], $rAppCredentials[2]);
+						if ($rAppLineID !== null) {
+							$rUserArray['pair_id'] = $rAppLineID;
+						}
+					}
 
 					if (self::storeLine($rUserArray, $rExpDate, $rOriginalLine)) {
 						$rInsertID = ($rUserArray['id'] ?? $db->last_insert_id());
@@ -897,6 +943,9 @@ class ResellerAPI {
 
 							MagService::syncLineDevices($rArray['user_id']);
 							SignalDispatcher::cache(intval(SERVER_ID), ['type' => 'update_line', 'id' => $rArray['user_id']], false, false, $db);
+							if ($rAppLineID !== null) {
+								SignalDispatcher::cache(intval(SERVER_ID), ['type' => 'update_line', 'id' => $rAppLineID], false, false, $db);
+							}
 							self::logForcedCountryChange('enigma', $rInsertID, $rOriginalLine, $rUserArray);
 
 							if (isset($rPackage)) {
@@ -913,7 +962,7 @@ class ResellerAPI {
 								$db->query("INSERT INTO `users_logs`(`owner`, `type`, `action`, `log_id`, `package_id`, `cost`, `credits_after`, `date`, `deleted_info`) VALUES(?, 'enigma', ?, ?, null, ?, ?, ?, ?);", self::$rUserInfo['id'], 'edit', $rInsertID, 0, self::$rUserInfo['credits'], time(), json_encode($rData));
 							}
 
-							return ['status' => STATUS_SUCCESS, 'data' => ['insert_id' => $rInsertID]];
+							return ['status' => STATUS_SUCCESS, 'data' => ['insert_id' => $rInsertID, 'app_line_id' => $rAppLineID]];
 						}
 						if (!isset($rData['edit'])) {
 							$db->query('DELETE FROM `lines` WHERE `id` = ?;', $rInsertID);
@@ -922,6 +971,8 @@ class ResellerAPI {
 
 					if ($rOwn) {
 						$db->rollback();
+					} else {
+						PairedLine::discard($rAppLineID);
 					}
 
 					// Nothing was sold: the price goes back.
