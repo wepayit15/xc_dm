@@ -3,17 +3,18 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v090 (installed on all servers since 2026-12-30). **v088 is a BIG CHANGE (connection limits): revert steps in CHANGELOG.md.**
+- **Current:** v091 (installed on all servers since 2026-12-30). **v088 is a BIG CHANGE (connection limits): revert steps in CHANGELOG.md.**
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082, v083, v084, v085, v086, v087, v088, v089, v090 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082, v083, v084, v085, v086, v087, v088, v089, v090, v091 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v090** **(current)** | 2026-12-30 | [`76256070`](https://github.com/wepayit15/xc_dm/tree/76256070) | Card price and WhatsApp on the MAG and Enigma2 forms. |
+| **v091** **(current)** | 2026-12-30 | [`cf583dea`](https://github.com/wepayit15/xc_dm/tree/cf583dea) | Choose a MAG/Enigma2 line username and password on add; WhatsApp/Telegram search; orders search. |
+| **v090** | 2026-12-30 | [`76256070`](https://github.com/wepayit15/xc_dm/tree/76256070) | Card price and WhatsApp on the MAG and Enigma2 forms. |
 | **v089** | 2026-12-30 | [`3118dd0c`](https://github.com/wepayit15/xc_dm/tree/3118dd0c) | Lines, MAG and Enigma2 lists keep the Username column on phones. |
 | **v088** ⚠️ BIG CHANGE | 2026-12-30 | [`0c27f67c`](https://github.com/wepayit15/xc_dm/tree/0c27f67c) | A line and its paired MAG/Enigma2 devices share one connection limit (stream check and cluster admission). Revert steps in CHANGELOG.md. |
 | **v087** | 2026-12-30 | [`0a6e94c0`](https://github.com/wepayit15/xc_dm/tree/0a6e94c0) | Also create an app line with a MAG or Enigma2 device, paired to it and paid once. |

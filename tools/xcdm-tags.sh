@@ -90,5 +90,6 @@ git tag -f -a v087 0a6e94c0e54c8bda7bfa9e825246717eb6a6c482 -m "XC_DM v087 (see 
 git tag -f -a v088 0c27f67c286dfc748b5130f77fdda850d0da70ae -m "XC_DM v088, BIG CHANGE: connection limits (see CHANGELOG.md for revert)"
 git tag -f -a v089 3118dd0c72e48ca31e30a28633d807d26d915aa3 -m "XC_DM v089 (see VERSIONS.md and CHANGELOG.md)"
 git tag -f -a v090 762560702b749020c72fe73d2d9c69405f706f96 -m "XC_DM v090 (see VERSIONS.md and CHANGELOG.md)"
+git tag -f -a v091 cf583dea5f1ed91b9edee49382bb28fa4af695b0 -m "XC_DM v091 (see VERSIONS.md and CHANGELOG.md)"
 git push origin --tags -f
 echo "Tags pushed. See https://github.com/wepayit15/xc_dm/tags"
