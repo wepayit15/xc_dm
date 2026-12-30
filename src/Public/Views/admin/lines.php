@@ -488,9 +488,10 @@ LayoutRenderer::renderFooter('admin');
                 },
                 {
                     data: 'username',
+                    className: 'dt-user',
                     responsivePriority: 1,
                     render: function(d, t, row) {
-                        return '<a href="line?id=' + encodeURIComponent(row.id) + '" class="text-body fw-medium">' + esc(d) + '</a>' + (row.notes || []).map(function(n) { return '<small class="text-body-secondary d-block text-truncate" style="max-width:14rem" title="' + esc(n) + '">' + esc(n) + '</small>'; }).join('');
+                        return '<a href="line?id=' + encodeURIComponent(row.id) + '" class="text-body fw-medium">' + esc(d) + '</a>' + (row.notes || []).map(function(n) { return '<small class="text-body-secondary d-block text-truncate dt-note" title="' + esc(n) + '">' + esc(n) + '</small>'; }).join('');
                     }
                 },
                 {

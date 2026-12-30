@@ -1325,3 +1325,22 @@ table.dataTable.dtr-column > thead > tr > th.dtr-control::before {
 
 
 
+
+/* ── Username column: notes under the name, and phones ───────────────────
+   Lines, MAG and Enigma2 lists (admin and reseller) show the line's notes
+   under the username, cut to one line. On a phone a long note or a long
+   username made the column wider than the screen, so DataTables responsive
+   hid it and only the Details (+) column was left. Below 576px the username
+   may wrap anywhere and the note is cut shorter, so the column fits. */
+.dt-note {
+	max-width: 14rem;
+}
+@media (max-width: 575.98px) {
+	table.dataTable td.dt-user {
+		word-break: break-all;
+		white-space: normal;
+	}
+	table.dataTable td.dt-user .dt-note {
+		max-width: 8rem;
+	}
+}

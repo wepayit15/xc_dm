@@ -404,7 +404,7 @@ LayoutRenderer::renderFooter('reseller');
             columns: [
                 { data: null, defaultContent: '', orderable: false, searchable: false, className: 'control', responsivePriority: 2 },
                 { data: 'id', className: 'text-center', render: function(d) { return '<a href="line?id=' + encodeURIComponent(d) + '" class="text-body">' + esc(d) + '</a>'; } },
-                { data: 'username', responsivePriority: 1, render: function(d, t, row) { return '<a href="line?id=' + encodeURIComponent(row.id) + '" class="text-body fw-medium">' + esc(d) + '</a>' + (row.notes ? '<small class="text-body-secondary d-block text-truncate" style="max-width:14rem" title="' + esc(row.notes) + '">' + esc(row.notes) + '</small>' : ''); } },
+                { data: 'username', className: 'dt-user', responsivePriority: 1, render: function(d, t, row) { return '<a href="line?id=' + encodeURIComponent(row.id) + '" class="text-body fw-medium">' + esc(d) + '</a>' + (row.notes ? '<small class="text-body-secondary d-block text-truncate dt-note" title="' + esc(row.notes) + '">' + esc(row.notes) + '</small>' : ''); } },
                 { data: 'password', render: esc },
                 { data: 'owner_name', render: function(d, t, row) { var body = row.member_id > 0 ? '<a href="user?id=' + encodeURIComponent(row.member_id) + '" class="text-body">' + esc(d || '') + '</a>' : esc(d || ''); return row.indirect ? body + '<br><small class="text-body-secondary">(indirect)</small>' : body; } },
                 { data: 'status', className: 'text-center', render: function(d) { var s = STATUS[d] || ['secondary', d]; return '<span class="badge bg-label-' + s[0] + '">' + esc(s[1]) + '</span>'; } },

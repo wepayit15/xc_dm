@@ -15,6 +15,10 @@ Versions are listed newest first.
 
 ---
 
+## v089 (2026-12-30)
+
+- **Lines, MAG and Enigma2 lists on a phone keep the Username column.** The notes under a username were cut at 14rem on one line, and usernames never wrapped, so a long note or username made the column wider than a phone screen; DataTables responsive then hid it and only the Details (+) column was left. The username column now has the class `dt-user` and its notes `dt-note` (admin and reseller `lines`, `mags`, `enigmas`). In `xcvm/custom.css`, below 576px the username may wrap anywhere and the note is cut at 8rem; above that nothing changes (note still cut at 14rem).
+
 ## v088 (2026-12-30) — BIG CHANGE (connection limits)
 
 > ⚠️ **BIG CHANGE: connection limits.** This version changes how the connection limit is enforced for every line that has a paired MAG or Enigma2 device, on the path that runs when a stream starts. Tested on MAIN before release (paired MAG and app line at 1 connection: the older stream cut in both directions; zap first byte 0.23–0.27 s, as before), but if viewers report streams stopping, being cut, or a line refusing a connection it should allow, **revert this version first**.
