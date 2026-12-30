@@ -15,7 +15,15 @@ Versions are listed newest first.
 
 ---
 
-## v088 (2026-12-30)
+## v088 (2026-12-30) — BIG CHANGE (connection limits)
+
+> ⚠️ **BIG CHANGE: connection limits.** This version changes how the connection limit is enforced for every line that has a paired MAG or Enigma2 device, on the path that runs when a stream starts. Tested on MAIN before release (paired MAG and app line at 1 connection: the older stream cut in both directions; zap first byte 0.23–0.27 s, as before), but if viewers report streams stopping, being cut, or a line refusing a connection it should allow, **revert this version first**.
+>
+> **Revert v088** (files back to v087; nothing in the database changed):
+> 1. MAIN: `cp -a /root/backup-v088/home/xc_vm/. /home/xc_vm/`, then reload php-fpm (USR2 to each `php-fpm: master`).
+> 2. MAIN: restart the signals service, which holds the code in memory: stop the `XC_VM[Signals]` process (its own `sudo … console.php signals` wrapper), then `cd /home/xc_vm && nohup sudo -u xc_vm /home/xc_vm/bin/php/bin/php /home/xc_vm/console.php signals >/dev/null 2>&1 &` (`cron:servers` also starts it within a minute).
+> 3. Each load balancer (DE, DE 2, server 9): `cp -a /root/backup-v088/home/xc_vm/. /home/xc_vm/`, then reload php-fpm.
+> 4. Check: `grep -o "selfhosted-v0[0-9]*" /home/xc_vm/Core/Config/ConstantsInitializer.php` reads v087 everywhere.
 
 - **A line and its paired devices share one connection limit.** A MAG or Enigma2 device paired to a line (the Paired Line, or the app line made with it in v087) used its own limit: with 1 connection each, the box and an app played at the same time. Now the line, its paired devices and the line they follow are counted as one group (`ConnectionLimiter::pairGroup()`, one indexed query on `lines.pair_id`, on the server that enforces the limit): when any of them starts a stream over the limit, the oldest stream of the group is closed, whichever device it is on. Both enforcement paths use it: the stream check (`StreamAuth::validateConnections`) and MAIN's cluster admission (`ConnectionAdmission::enforce`, the queued cut). `ConnectionLimiter::closeConnections()` takes the group's line ids (MySQL `lines_live`, or each line's Redis set).
 - A line in no pair is enforced as before, by itself.

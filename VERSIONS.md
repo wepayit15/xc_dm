@@ -3,17 +3,19 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v086 (installed on all servers since 2026-12-30).
+- **Current:** v088 (installed on all servers since 2026-12-30). **v088 is a BIG CHANGE (connection limits): revert steps in CHANGELOG.md.**
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082, v083, v084, v085, v086 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082, v083, v084, v085, v086, v087, v088 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v086** **(current)** | 2026-12-30 | [`f41f1974`](https://github.com/wepayit15/xc_dm/tree/f41f1974) | Each line has its own card price (per month or per year, default 10/month); MAIN prices every renewal from the line. |
+| **v088** **(current)** ⚠️ BIG CHANGE | 2026-12-30 | [`0c27f67c`](https://github.com/wepayit15/xc_dm/tree/0c27f67c) | A line and its paired MAG/Enigma2 devices share one connection limit (stream check and cluster admission). Revert steps in CHANGELOG.md. |
+| **v087** | 2026-12-30 | [`0a6e94c0`](https://github.com/wepayit15/xc_dm/tree/0a6e94c0) | Also create an app line with a MAG or Enigma2 device, paired to it and paid once. |
+| **v086** | 2026-12-30 | [`f41f1974`](https://github.com/wepayit15/xc_dm/tree/f41f1974) | Each line has its own card price (per month or per year, default 10/month); MAIN prices every renewal from the line. |
 | **v085** | 2026-12-30 | [`852f3f42`](https://github.com/wepayit15/xc_dm/tree/852f3f42) | Card payments step 2: the node opens the Viva checkout, MAIN verifies every payment with Viva and refunds; Viva keys on the Payments page. |
 | **v084** | 2026-12-30 | [`a60a4d57`](https://github.com/wepayit15/xc_dm/tree/a60a4d57) | Card payments step 1: payment node, MAIN's pay_* API, products, orders, Payments page (off until switched on). |
 | **v083** | 2026-12-30 | [`3493b820`](https://github.com/wepayit15/xc_dm/tree/3493b820) | Hide found lines from guessers (switch); strong passwords with a weak-lines list (switch); admin login alerts. |
