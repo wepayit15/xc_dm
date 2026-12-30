@@ -216,6 +216,11 @@ $rStatusMessages = [
                         </div>
 
                         <div class="mb-6">
+                            <label class="form-label" for="contact">WhatsApp <i class="icon-base ti tabler-brand-whatsapp text-success"></i></label>
+                            <input type="text" class="form-control" id="contact" name="contact" placeholder="+491234567890" value="<?= isset($rDevice) ? htmlspecialchars((string) ($rLine['contact'] ?? ''), ENT_QUOTES) : ''; ?>">
+                        </div>
+
+                        <div class="mb-6">
                             <label class="form-label" for="telegram">Telegram <i title="<?= htmlspecialchars($language::get('line_telegram_tooltip'), ENT_QUOTES); ?>" class="icon-base ti tabler-brand-telegram text-info"></i></label>
                             <input type="text" class="form-control" id="telegram" name="telegram" maxlength="64" placeholder="@username" value="<?= isset($rDevice) ? htmlspecialchars((string) ($rLine['telegram'] ?? ''), ENT_QUOTES) : ''; ?>">
                         </div>

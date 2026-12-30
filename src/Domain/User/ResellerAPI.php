@@ -54,7 +54,7 @@ class ResellerAPI {
 	 * @return array Action result.
 	 */
 	public static function processData(string $rType, array $rData) {
-		$rArray = ['line' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'username', 'password', 'member_id', 'package', 'contact', 'telegram', 'reseller_notes', 'allowed_ips', 'allowed_ua', 'bypass_ua', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'mag' => ['create_app_line', 'app_username', 'app_password', 'ua_policy_present', 'lock_user_agent', 'allowed_user_agents', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'parent_password', 'sn', 'stb_type', 'image_version', 'hw_version', 'device_id', 'device_id2', 'ver', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'enigma' => ['create_app_line', 'app_username', 'app_password', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'modem_mac', 'local_ip', 'enigma_version', 'cpu', 'lversion', 'token', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'user' => ['edit', 'username', 'password', 'owner_id', 'email', 'reseller_dns', 'notes', 'member_group_id'], 'ticket' => ['edit', 'message', 'title', 'respond'], 'profile' => ['email', 'password', 'api_key', 'reseller_dns', 'theme', 'hue', 'timezone', 'lang']];
+		$rArray = ['line' => ['edit', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'username', 'password', 'member_id', 'package', 'contact', 'telegram', 'reseller_notes', 'allowed_ips', 'allowed_ua', 'bypass_ua', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'mag' => ['contact', 'create_app_line', 'app_username', 'app_password', 'ua_policy_present', 'lock_user_agent', 'allowed_user_agents', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'parent_password', 'sn', 'stb_type', 'image_version', 'hw_version', 'device_id', 'device_id2', 'ver', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'enigma' => ['contact', 'create_app_line', 'app_username', 'app_password', 'edit', 'username', 'password', 'trial', 'bouquets_selected', 'bouquets_present', 'bouquet_order', 'pair_id', 'mac', 'member_id', 'package', 'modem_mac', 'local_ip', 'enigma_version', 'cpu', 'lversion', 'token', 'telegram', 'reseller_notes', 'allowed_ips', 'is_isplock', 'isp_clear', 'forced_country', 'allowed_countries', 'allowed_countries_present', 'category_template_id'], 'user' => ['edit', 'username', 'password', 'owner_id', 'email', 'reseller_dns', 'notes', 'member_group_id'], 'ticket' => ['edit', 'message', 'title', 'respond'], 'profile' => ['email', 'password', 'api_key', 'reseller_dns', 'theme', 'hue', 'timezone', 'lang']];
 
 		foreach ($rData as $rKey => $rValue) {
 			if (!in_array($rKey, $rArray[$rType])) {
@@ -456,6 +456,10 @@ class ResellerAPI {
 				$rArray[$rKey] = $rData[$rKey] ?? null;
 			}
 			$rUserArray['reseller_notes'] = $rData['reseller_notes'];
+			// XC_DM v090: the subscriber's WhatsApp number, as on the line form, kept when not sent.
+			if (array_key_exists('contact', $rData)) {
+				$rUserArray['contact'] = trim((string) $rData['contact']);
+			}
 			// The subscriber's Telegram username for the expiry reminders, kept when not sent.
 			if (array_key_exists('telegram', $rData)) {
 				$rUserArray['telegram'] = trim((string) $rData['telegram']);
@@ -834,6 +838,10 @@ class ResellerAPI {
 				$rArray[$rKey] = $rData[$rKey];
 			}
 			$rUserArray['reseller_notes'] = $rData['reseller_notes'];
+			// XC_DM v090: the subscriber's WhatsApp number, as on the line form, kept when not sent.
+			if (array_key_exists('contact', $rData)) {
+				$rUserArray['contact'] = trim((string) $rData['contact']);
+			}
 			// The subscriber's Telegram username for the expiry reminders, kept when not sent.
 			if (array_key_exists('telegram', $rData)) {
 				$rUserArray['telegram'] = trim((string) $rData['telegram']);

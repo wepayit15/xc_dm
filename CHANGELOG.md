@@ -15,6 +15,14 @@ Versions are listed newest first.
 
 ---
 
+## v090 (2026-12-30)
+
+- **The MAG and Enigma2 forms have the card price and WhatsApp, as the line form does.** Admin `mag` and `enigma` forms: the card price (amount per month or per year, empty for the default) and the WhatsApp number of the device's line. Reseller `mag` and `enigma` forms: WhatsApp (a reseller never sets the card price, as on lines).
+  - `MagService::process` and `EnigmaService::process` read the card price with `LinePlan::fromForm` as `LineService` does (never taken raw; refused with `STATUS_INVALID_CARD_PLAN`, which the forms now explain; an edit that does not send it keeps the stored plan). WhatsApp is the line's `contact` column.
+  - `ResellerAPI::saveMAG`/`saveEnigma` accept `contact` (allow-listed), kept when not sent.
+  - A device that follows a paired line still takes both from that line, as before; an app line made with a device (v087) starts with the device's.
+- Tests: `AuditAdminMisc2FormAnswersTest` expects the card price message on the device forms.
+
 ## v089 (2026-12-30)
 
 - **Lines, MAG and Enigma2 lists on a phone keep the Username column.** The notes under a username were cut at 14rem on one line, and usernames never wrapped, so a long note or username made the column wider than a phone screen; DataTables responsive then hid it and only the Details (+) column was left. The username column now has the class `dt-user` and its notes `dt-note` (admin and reseller `lines`, `mags`, `enigmas`). In `xcvm/custom.css`, below 576px the username may wrap anywhere and the note is cut at 8rem; above that nothing changes (note still cut at 14rem).

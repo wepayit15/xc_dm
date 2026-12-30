@@ -192,6 +192,26 @@ if ($rIsEdit && !empty($rUser['custom_data'])) {
                         </select>
                     </div>
 
+                    <?php // XC_DM v090: what this device's line pays by card (LinePlan), as on the line form; empty for the default.
+                    $rCardCents = $rIsEdit ? ($rUser['card_amount_cents'] ?? null) : null;
+                    $rCardPeriod = $rIsEdit ? (string) ($rUser['card_period'] ?? 'month') : 'month';
+                    $rCardDefault = \XcVm\Domain\Payment\LinePlan::of([], \XcVm\Core\Config\SettingsManager::getAll()); ?>
+                    <div class="mb-6">
+                        <label class="form-label" for="card_amount"><?= $language::get('line_card_plan'); ?> <i title="<?= htmlspecialchars($language::get('line_card_plan_help'), ENT_QUOTES); ?>" class="icon-base ti tabler-help-circle text-secondary"></i></label>
+                        <div class="input-group">
+                            <input type="text" inputmode="decimal" class="form-control" id="card_amount" name="card_amount" placeholder="<?= htmlspecialchars(\XcVm\Domain\Payment\Payments::money($rCardDefault['amount_cents']) . ' (' . $language::get('line_card_plan_default') . ')', ENT_QUOTES); ?>" value="<?= $rCardCents !== null ? htmlspecialchars(\XcVm\Domain\Payment\Payments::money((int) $rCardCents), ENT_QUOTES) : ''; ?>">
+                            <select class="form-select" name="card_period" style="max-width: 11rem;">
+                                <option value="month" <?= $rCardPeriod !== 'year' ? 'selected' : ''; ?>><?= $language::get('payments_per_month'); ?></option>
+                                <option value="year" <?= $rCardPeriod === 'year' ? 'selected' : ''; ?>><?= $language::get('payments_per_year'); ?></option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-6">
+                        <label class="form-label" for="contact">WhatsApp <i title="<?= $language::get('enter_whatsapp_number_with_country_code_eg_491234567890'); ?>" class="icon-base ti tabler-help-circle text-secondary"></i></label>
+                        <input type="text" class="form-control" id="contact" name="contact" placeholder="+491234567890" value="<?= $rIsEdit ? htmlspecialchars((string) ($rUser['contact'] ?? ''), ENT_QUOTES) : ''; ?>">
+                    </div>
+
                     <div class="mb-6">
                         <label class="form-label" for="telegram">Telegram <i title="<?= htmlspecialchars($language::get('line_telegram_tooltip'), ENT_QUOTES); ?>" class="icon-base ti tabler-brand-telegram text-info"></i></label>
                         <input type="text" class="form-control" id="telegram" name="telegram" maxlength="64" placeholder="@username" value="<?= $rIsEdit ? htmlspecialchars((string) ($rUser['telegram'] ?? ''), ENT_QUOTES) : ''; ?>">
@@ -411,7 +431,7 @@ LayoutRenderer::renderFooter('admin');
     (function() {
         var errText = <?= json_encode($language::get('error_occured')); ?>;
         // The refusals the save answers with a status of their own.
-        var statusText = <?= json_encode([STATUS_EXISTS_USERNAME => $language::get('app_line_username_taken'), STATUS_INVALID_USERNAME => $language::get('line_username_no_slash'), STATUS_INVALID_PASSWORD => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : $language::get('line_password_no_slash'))]); ?>;
+        var statusText = <?= json_encode([STATUS_INVALID_CARD_PLAN => $language::get('line_card_plan_invalid'), STATUS_EXISTS_USERNAME => $language::get('app_line_username_taken'), STATUS_INVALID_USERNAME => $language::get('line_username_no_slash'), STATUS_INVALID_PASSWORD => (\XcVm\Domain\Security\PasswordPolicy::enabled(\XcVm\Core\Config\SettingsManager::getAll()) ? \XcVm\Domain\Security\PasswordPolicy::describe(\XcVm\Core\Config\SettingsManager::getAll()) : $language::get('line_password_no_slash'))]); ?>;
         var $ = window.jQuery;
 
         // select2 owner (registered users) + paired-user (all lines) remote search.

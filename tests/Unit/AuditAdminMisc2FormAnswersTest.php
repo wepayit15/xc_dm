@@ -41,8 +41,8 @@ final class AuditAdminMisc2FormAnswersTest extends TestCase {
 			$this->assertSame('That app username is already used by another line. Pick another or leave it empty.', $rTexts[STATUS_EXISTS_USERNAME] ?? null);
 			unset($rTexts[STATUS_EXISTS_USERNAME]);
 		}
-		// XC_DM v086: the line form also says what a refused card price needs.
-		if ($rForm === 'line') {
+		// XC_DM v086: the line form also says what a refused card price needs (v090: the device forms too).
+		if (in_array($rForm, ['line', 'mag', 'enigma'], true)) {
 			$this->assertSame('Enter the card price as an amount, for example 7 or 90.00, or leave it empty for the default.', $rTexts[STATUS_INVALID_CARD_PLAN] ?? null);
 			unset($rTexts[STATUS_INVALID_CARD_PLAN]);
 		}

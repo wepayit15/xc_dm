@@ -2,6 +2,7 @@
 
 namespace XcVm\Domain\Device;
 
+use XcVm\Domain\Payment\LinePlan;
 use XcVm\Core\Auth\Authorization;
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Database\QueryHelper;
@@ -278,6 +279,21 @@ class MagService {
 			$rUserArray['is_e2'] = 0;
 			$rUserArray['max_connections'] = 1;
 			$rUserArray['is_restreamer'] = 0;
+
+			// XC_DM v090: the line's card plan (LinePlan), as on the line form: an
+			// amount per month or per year, or empty for the panel's default. Never
+			// taken raw; an edit that does not send it keeps the stored plan.
+			unset($rUserArray['card_amount_cents'], $rUserArray['card_period']);
+			if (array_key_exists('card_amount', $rData)) {
+				$rPlan = LinePlan::fromForm($rData['card_amount'], $rData['card_period'] ?? 'month');
+				if ($rPlan === null) {
+					return ['status' => STATUS_INVALID_CARD_PLAN, 'data' => $rData];
+				}
+				[$rUserArray['card_amount_cents'], $rUserArray['card_period']] = $rPlan;
+			} elseif (!empty($rUser)) {
+				$rUserArray['card_amount_cents'] = $rUser['card_amount_cents'] ?? null;
+				$rUserArray['card_period'] = $rUser['card_period'] ?? null;
+			}
 
 			if (isset($rData['is_trial'])) {
 				$rUserArray['is_trial'] = 1;
