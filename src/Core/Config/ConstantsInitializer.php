@@ -165,7 +165,7 @@ class ConstantsInitializer {
 			'GIT_REPO_FFMPEG'   => 'XC_VM_FFMPEG',
 			// Self-hosted build: no calls to upstream release/licence/store servers.
 			'XC_VM_OFFLINE'     => true,
-			'XC_VM_BUILD'       => 'selfhosted-v085',
+			'XC_VM_BUILD'       => 'selfhosted-v086',
 			'MONITOR_CALLS'     => 3,
 			'OPENSSL_EXTRA'     => 'fNiu3XD448xTDa27xoY4',
 		];
@@ -254,6 +254,7 @@ class ConstantsInitializer {
 			'STATUS_2FA_INVALID'         => 51,
 			'STATUS_2FA_LOCKED'          => 52,
 			'STATUS_NO_BOUQUETS'         => 53,
+			'STATUS_INVALID_CARD_PLAN'   => 54,
 		];
 	}
 

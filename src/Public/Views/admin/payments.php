@@ -11,9 +11,12 @@
  */
 
 use XcVm\Core\Util\LayoutRenderer;
+use XcVm\Core\Config\SettingsManager;
+use XcVm\Domain\Payment\LinePlan;
 use XcVm\Domain\Payment\Payments;
 
 $rCur = $rPaySettings['currency'];
+$rDefaultPlan = LinePlan::of([], SettingsManager::getAll());
 $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' => 'warning', 'paid' => 'info', 'applying' => 'danger', 'failed' => 'danger', 'new' => 'secondary'];
 ?>
 
@@ -37,6 +40,17 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
                                 <option value="<?= $rC; ?>" <?= $rC === $rCur ? 'selected' : ''; ?>><?= $rC; ?></option>
                             <?php endforeach; ?>
                         </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="payments_default_amount"><?= $language::get('payments_default_plan'); ?></label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="payments_default_amount" name="payments_default_amount" value="<?= Payments::money($rDefaultPlan['amount_cents']); ?>">
+                            <select class="form-select" name="payments_default_period">
+                                <option value="month" <?= $rDefaultPlan['period'] === 'month' ? 'selected' : ''; ?>><?= $language::get('payments_per_month'); ?></option>
+                                <option value="year" <?= $rDefaultPlan['period'] === 'year' ? 'selected' : ''; ?>><?= $language::get('payments_per_year'); ?></option>
+                            </select>
+                        </div>
+                        <div class="form-text"><?= $language::get('payments_default_plan_help'); ?></div>
                     </div>
                     <div class="mb-3 small">
                         <?= $language::get('payments_provider'); ?>:
@@ -139,38 +153,32 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
     <div class="col-xl-8">
         <div class="card mb-6">
             <div class="card-header">
-                <h5 class="card-title mb-1"><?= $language::get('payments_products'); ?></h5>
-                <p class="mb-0 text-body-secondary"><?= $language::get('payments_products_intro'); ?></p>
+                <h5 class="card-title mb-1"><?= $language::get('payments_packs'); ?></h5>
+                <p class="mb-0 text-body-secondary"><?= $language::get('payments_packs_intro'); ?></p>
             </div>
             <div class="table-responsive">
                 <table class="table">
                     <thead>
                         <tr>
-                            <th><?= $language::get('payments_kind'); ?></th>
                             <th><?= $language::get('name'); ?></th>
-                            <th><?= $language::get('payments_what'); ?></th>
+                            <th><?= $language::get('credits'); ?></th>
                             <th class="text-end"><?= $language::get('payments_price'); ?></th>
                             <th class="text-center"><?= $language::get('enabled'); ?></th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody>
+                        <?php if ($rProducts === []): ?>
+                            <tr><td colspan="5" class="text-center text-body-secondary"><?= $language::get('payments_packs_none'); ?></td></tr>
+                        <?php endif; ?>
                         <?php foreach ($rProducts as $rP): ?>
                             <tr class="<?= $rP['sellable'] ? '' : 'text-body-secondary'; ?>">
-                                <td><?= $language::get('payments_kind_' . $rP['kind']); ?></td>
                                 <td><?= htmlspecialchars((string) $rP['name']); ?></td>
-                                <td>
-                                    <?php if ($rP['kind'] === 'renew'): ?>
-                                        <?= htmlspecialchars((string) ($rP['package_name'] ?? '?')); ?> · <?= (int) ($rP['official_duration'] ?? 0) . ' ' . htmlspecialchars((string) ($rP['official_duration_in'] ?? '')); ?>
-                                    <?php else: ?>
-                                        <?= (int) $rP['credits']; ?> <?= $language::get('credits'); ?>
-                                    <?php endif; ?>
-                                    <?php if (!$rP['sellable']): ?><br><span class="text-danger small"><?= $language::get('payments_not_sellable'); ?></span><?php endif; ?>
-                                </td>
+                                <td><?= (int) $rP['credits']; ?></td>
                                 <td class="text-end"><?= Payments::money($rP['price_cents']) . ' ' . $rCur; ?></td>
                                 <td class="text-center"><?= $rP['enabled'] ? '<i class="ti tabler-check text-success"></i>' : '<i class="ti tabler-x text-body-secondary"></i>'; ?></td>
                                 <td class="text-end text-nowrap">
-                                    <button class="btn btn-sm btn-icon btn-label-primary" data-pay-edit='<?= htmlspecialchars(json_encode(['id' => $rP['id'], 'kind' => $rP['kind'], 'name' => $rP['name'], 'package_id' => $rP['package_id'], 'credits' => $rP['credits'], 'price' => Payments::money($rP['price_cents']), 'enabled' => $rP['enabled'], 'sort' => (int) $rP['sort']]), ENT_QUOTES); ?>'><i class="ti tabler-pencil"></i></button>
+                                    <button class="btn btn-sm btn-icon btn-label-primary" data-pay-edit='<?= htmlspecialchars(json_encode(['id' => $rP['id'], 'name' => $rP['name'], 'credits' => $rP['credits'], 'price' => Payments::money($rP['price_cents']), 'enabled' => $rP['enabled'], 'sort' => (int) $rP['sort']]), ENT_QUOTES); ?>'><i class="ti tabler-pencil"></i></button>
                                     <button class="btn btn-sm btn-icon btn-label-danger" data-pay-delete="<?= (int) $rP['id']; ?>"><i class="ti tabler-trash"></i></button>
                                 </td>
                             </tr>
@@ -181,30 +189,16 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
             <div class="card-body border-top">
                 <form id="pay-product-form" class="row g-3 align-items-end">
                     <input type="hidden" name="id" value="0">
-                    <div class="col-md-2">
-                        <label class="form-label"><?= $language::get('payments_kind'); ?></label>
-                        <select class="form-select" name="kind">
-                            <option value="renew"><?= $language::get('payments_kind_renew'); ?></option>
-                            <option value="credits"><?= $language::get('payments_kind_credits'); ?></option>
-                        </select>
-                    </div>
-                    <div class="col-md-3" data-pay-kind="renew">
-                        <label class="form-label"><?= $language::get('package'); ?></label>
-                        <select class="form-select" name="package_id">
-                            <?php foreach ($rPackages as $rPkg): ?>
-                                <option value="<?= (int) $rPkg['id']; ?>"><?= htmlspecialchars($rPkg['package_name'] . ' · ' . (int) $rPkg['official_duration'] . ' ' . $rPkg['official_duration_in']); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="col-md-2 d-none" data-pay-kind="credits">
+                    <input type="hidden" name="kind" value="credits">
+                    <div class="col-md-3">
                         <label class="form-label"><?= $language::get('credits'); ?></label>
                         <input type="number" min="1" class="form-control" name="credits" value="10">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <label class="form-label"><?= $language::get('name'); ?></label>
                         <input type="text" class="form-control" name="name" maxlength="100" placeholder="<?= $language::get('payments_name_auto'); ?>">
                     </div>
-                    <div class="col-md-2">
+                    <div class="col-md-3">
                         <label class="form-label"><?= $language::get('payments_price'); ?> (<?= $rCur; ?>)</label>
                         <input type="text" class="form-control" name="price" placeholder="10.00">
                     </div>
@@ -250,7 +244,7 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
                                         <?= htmlspecialchars((string) ($rO['reseller_username'] ?? ('#' . (int) $rO['reseller_id']))); ?>
                                     <?php endif; ?>
                                 </td>
-                                <td><?= htmlspecialchars((string) ($rO['product_name'] ?? '')); ?></td>
+                                <td><?= $rO['kind'] === 'renew' ? (int) $rO['months'] . ' ' . $language::get('payments_months') : htmlspecialchars((string) ($rO['product_name'] ?? '')); ?></td>
                                 <td class="text-end text-nowrap"><?= Payments::money((int) $rO['amount_cents']) . ' ' . htmlspecialchars((string) $rO['currency']); ?></td>
                                 <td><span class="badge bg-label-<?= $rStatusClass[$rO['status']] ?? 'secondary'; ?>"><?= htmlspecialchars((string) $rO['status']); ?></span><?php if (in_array($rO['status'], ['applied', 'failed'], true) && !empty($rO['provider_tx'])): ?> <button class="btn btn-xs btn-label-danger" data-pay-refund="<?= htmlspecialchars((string) $rO['order_ref']); ?>"><?= $language::get('payments_refund'); ?></button><?php endif; ?><?php if (!empty($rO['detail'])): ?><br><span class="small text-body-secondary"><?= htmlspecialchars((string) $rO['detail']); ?></span><?php endif; ?></td>
                             </tr>
@@ -275,6 +269,7 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
             'payments_error_credits' => $language::get('payments_error_credits'),
             'payments_error_duplicate' => $language::get('payments_error_duplicate'),
             'payments_error_currency' => $language::get('payments_error_currency'),
+            'payments_error_default_plan' => $language::get('payments_error_default_plan'),
             'payments_error_node' => $language::get('payments_error_node'),
             'payments_error_node_streams' => $language::get('payments_error_node_streams'),
             'payments_error_viva_field' => $language::get('payments_error_viva_field'),
@@ -315,15 +310,6 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
 
         var form = document.getElementById('pay-product-form');
 
-        function showKind() {
-            var kind = form.elements.kind.value;
-            form.querySelectorAll('[data-pay-kind]').forEach(function(el) {
-                el.classList.toggle('d-none', el.getAttribute('data-pay-kind') !== kind);
-            });
-        }
-        form.elements.kind.addEventListener('change', showKind);
-        showKind();
-
         form.addEventListener('submit', function(e) {
             e.preventDefault();
             post('payments_product_save', new FormData(form)).then(done, done);
@@ -333,15 +319,10 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
             btn.addEventListener('click', function() {
                 var p = JSON.parse(btn.getAttribute('data-pay-edit'));
                 form.elements.id.value = p.id;
-                form.elements.kind.value = p.kind;
-                if (p.package_id) {
-                    form.elements.package_id.value = p.package_id;
-                }
                 form.elements.credits.value = p.credits || 10;
                 form.elements.name.value = p.name;
                 form.elements.price.value = p.price;
                 form.elements.enabled.checked = !!p.enabled;
-                showKind();
                 form.scrollIntoView({
                     behavior: 'smooth'
                 });

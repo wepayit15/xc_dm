@@ -104,6 +104,19 @@ $rOwner = (RequestManager::has('owner') && ($rO = UserRepository::getRegisteredU
                         <div class="col-md-8"><input disabled type="text" class="form-control text-center" id="max_connections" name="max_connections" value="1"></div>
                     </div>
                     <div class="row mb-3 align-items-center">
+                        <div class="col-md-1 text-center"><input type="checkbox" class="form-check-input activate" data-name="card_amount" name="c_card_plan"></div>
+                        <label class="col-md-3 col-form-label" for="card_amount"><?= $language::get('line_card_plan'); ?></label>
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <input disabled type="text" inputmode="decimal" class="form-control text-center" id="card_amount" name="card_amount" placeholder="<?= htmlspecialchars($language::get('line_card_plan_default'), ENT_QUOTES); ?>" value="">
+                                <select disabled class="form-select" id="card_period" name="card_period" style="max-width: 11rem;">
+                                    <option value="month"><?= $language::get('payments_per_month'); ?></option>
+                                    <option value="year"><?= $language::get('payments_per_year'); ?></option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mb-3 align-items-center">
                         <div class="col-md-1 text-center"><input type="checkbox" class="form-check-input activate" data-name="exp_date" name="c_exp_date"></div>
                         <label class="col-md-3 col-form-label" for="exp_date"><?= $language::get('expiry'); ?></label>
                         <div class="col-md-6"><input disabled type="text" class="form-control" id="exp_date" name="exp_date" value="" autocomplete="off"></div>
@@ -373,6 +386,12 @@ LayoutRenderer::renderFooter('admin');
                 }
                 return;
             }
+            if (name === 'card_amount') {
+                var cp = document.getElementById('card_period');
+                if (cp) {
+                    cp.disabled = !on;
+                }
+            }
             var t = document.getElementById(name);
             if (t) {
                 t.disabled = !on;
@@ -589,7 +608,7 @@ LayoutRenderer::renderFooter('admin');
                     if (btn) {
                         btn.disabled = false;
                     }
-                    toast(<?= json_encode($language::get('error_occured')); ?>, 'error');
+                    toast(d && d.status == <?= (int) STATUS_INVALID_CARD_PLAN; ?> ? <?= json_encode($language::get('line_card_plan_invalid')); ?> : <?= json_encode($language::get('error_occured')); ?>, 'error');
                 })
                 .catch(function() {
                     if (btn) {

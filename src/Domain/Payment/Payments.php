@@ -12,12 +12,12 @@ use XcVm\Infrastructure\Database\DatabaseAware;
  * order does. MAIN decides everything here; the payment node (PaymentApi)
  * only asks.
  *
- * - A product is a line renewal by a package (`renew`: the package's
- *   official duration, at the product's price) or a pack of reseller
- *   credits (`credits`). Prices are in cents, in `payments_currency`.
- * - A line renews only with the product of its own package: the customer
- *   buys more of what they have; the package, bouquets and connections stay
- *   as the line has them.
+ * - A line renews by its own card plan (LinePlan, v086): an amount a month
+ *   (1, 2, 3, 6 or 12 months) or a year (12 months), set on the line, or
+ *   the panel's default. Only its expiry changes; the package, bouquets and
+ *   connections stay as the line has them.
+ * - A product is a pack of reseller credits. Prices are in cents, in
+ *   `payments_currency`.
  * - An order's amount is the product's price when it is opened, never a
  *   number the payment node sends. The node opens the provider's checkout
  *   for that amount with its own keys and reports the provider's order
@@ -73,15 +73,27 @@ final class Payments {
 		];
 	}
 
-	/** The Payments page's switch and currency. False when the currency is not one MAIN offers. */
-	public static function saveSettings(bool $rEnabled, string $rCurrency): bool {
+	/**
+	 * The Payments page's switch, currency and default card plan (LinePlan).
+	 * Returns the error key, or null when saved.
+	 */
+	public static function saveSettings(bool $rEnabled, string $rCurrency, mixed $rDefaultAmount = null, mixed $rDefaultPeriod = null): ?string {
 		$rCurrency = strtoupper(trim($rCurrency));
 		if (!in_array($rCurrency, self::CURRENCIES, true)) {
-			return false;
+			return 'payments_error_currency';
 		}
-		self::db()->query('UPDATE `settings` SET `payments_enabled` = ?, `payments_currency` = ?;', $rEnabled ? 1 : 0, $rCurrency);
+		$rCents = LinePlan::DEFAULT_CENTS;
+		$rPeriod = 'month';
+		if ($rDefaultAmount !== null) {
+			$rCents = self::cents($rDefaultAmount);
+			$rPeriod = (string) $rDefaultPeriod;
+			if ($rCents === null || !in_array($rPeriod, LinePlan::PERIODS, true)) {
+				return 'payments_error_default_plan';
+			}
+		}
+		self::db()->query('UPDATE `settings` SET `payments_enabled` = ?, `payments_currency` = ?, `payments_default_cents` = ?, `payments_default_period` = ?;', $rEnabled ? 1 : 0, $rCurrency, $rCents, $rPeriod);
 		SettingsManager::clearCache();
-		return true;
+		return null;
 	}
 
 	/** "12.50" for 1250. */
@@ -132,11 +144,11 @@ final class Payments {
 		return null;
 	}
 
-	/** A renewal sells only while its package exists with an official duration; a credit pack while it has credits. */
+	/**
+	 * A credit pack sells while it has credits. Renewals are no products
+	 * since v086: a line pays its own card plan (LinePlan).
+	 */
 	public static function sellable(array $rProduct): bool {
-		if ($rProduct['kind'] === 'renew') {
-			return !empty($rProduct['package_name']) && (int) ($rProduct['official_duration'] ?? 0) > 0 && self::unit((string) ($rProduct['official_duration_in'] ?? '')) !== null;
-		}
 		return $rProduct['kind'] === 'credits' && (int) ($rProduct['credits'] ?? 0) > 0;
 	}
 
@@ -152,8 +164,7 @@ final class Payments {
 	 * @return array{0: bool, 1: string|null}
 	 */
 	public static function saveProduct(array $rData): array {
-		$rKind = (string) ($rData['kind'] ?? '');
-		if (!in_array($rKind, self::KINDS, true)) {
+		if ((string) ($rData['kind'] ?? 'credits') !== 'credits') {
 			return [false, 'payments_error_kind'];
 		}
 		$rCents = self::cents($rData['price'] ?? '');
@@ -161,36 +172,19 @@ final class Payments {
 			return [false, 'payments_error_price'];
 		}
 		$rName = mb_substr(trim(strip_tags((string) ($rData['name'] ?? ''))), 0, 100);
+		$rKind = 'credits';
 		$rPackage = null;
-		$rCredits = null;
-		if ($rKind === 'renew') {
-			$rPackage = (int) ($rData['package_id'] ?? 0);
-			self::db()->query('SELECT `id`, `package_name`, `official_duration`, `official_duration_in` FROM `users_packages` WHERE `id` = ?;', $rPackage);
-			$rRow = self::db()->get_row();
-			if (!$rRow || (int) $rRow['official_duration'] <= 0 || self::unit((string) $rRow['official_duration_in']) === null) {
-				return [false, 'payments_error_package'];
-			}
-			$rName = $rName !== '' ? $rName : (string) $rRow['package_name'];
-		} else {
-			$rCredits = (int) ($rData['credits'] ?? 0);
-			if ($rCredits <= 0 || $rCredits > 1000000) {
-				return [false, 'payments_error_credits'];
-			}
-			$rName = $rName !== '' ? $rName : $rCredits . ' credits';
+		$rCredits = (int) ($rData['credits'] ?? 0);
+		if ($rCredits <= 0 || $rCredits > 1000000) {
+			return [false, 'payments_error_credits'];
 		}
+		$rName = $rName !== '' ? $rName : $rCredits . ' credits';
 		$rEnabled = !empty($rData['enabled']) ? 1 : 0;
 		$rSort = max(-1000, min(1000, (int) ($rData['sort'] ?? 0)));
 		$rID = (int) ($rData['id'] ?? 0);
 		if ($rID > 0) {
 			self::db()->query('UPDATE `payment_products` SET `kind` = ?, `name` = ?, `package_id` = ?, `credits` = ?, `price_cents` = ?, `enabled` = ?, `sort` = ? WHERE `id` = ?;', $rKind, $rName, $rPackage, $rCredits, $rCents, $rEnabled, $rSort, $rID);
 		} else {
-			// One renewal product per package: a line renews with its package's.
-			if ($rKind === 'renew') {
-				self::db()->query("SELECT `id` FROM `payment_products` WHERE `kind` = 'renew' AND `package_id` = ?;", $rPackage);
-				if (self::db()->get_row()) {
-					return [false, 'payments_error_duplicate'];
-				}
-			}
 			self::db()->query('INSERT INTO `payment_products` (`kind`, `name`, `package_id`, `credits`, `price_cents`, `enabled`, `sort`) VALUES (?, ?, ?, ?, ?, ?, ?);', $rKind, $rName, $rPackage, $rCredits, $rCents, $rEnabled, $rSort);
 		}
 		return [true, null];
@@ -216,24 +210,10 @@ final class Payments {
 				'kind' => $rRow['kind'],
 				'name' => (string) $rRow['name'],
 				'price_cents' => $rRow['price_cents'],
-				'duration' => $rRow['kind'] === 'renew' ? (int) $rRow['official_duration'] . ' ' . self::unit((string) $rRow['official_duration_in']) : null,
 				'credits' => $rRow['credits'],
 			];
 		}
 		return ['currency' => self::settings()['currency'], 'products' => $rOut];
-	}
-
-	/** The enabled renewal product of a package, or null. */
-	public static function renewalFor(?int $rPackageID): ?array {
-		if (!$rPackageID) {
-			return null;
-		}
-		foreach (self::products(true) as $rRow) {
-			if ($rRow['kind'] === 'renew' && $rRow['package_id'] === $rPackageID && $rRow['sellable']) {
-				return $rRow;
-			}
-		}
-		return null;
 	}
 
 	// ── Who pays ─────────────────────────────────────────────────────────
@@ -243,7 +223,7 @@ final class Payments {
 		if ($rUsername === '' || $rPassword === '') {
 			return null;
 		}
-		self::db()->query('SELECT `id`, `username`, `exp_date`, `package_id`, `enabled`, `admin_enabled`, `is_trial`, `is_mag`, `is_e2` FROM `lines` WHERE `username` = ? AND `password` = ? LIMIT 2;', $rUsername, $rPassword);
+		self::db()->query('SELECT `id`, `username`, `exp_date`, `package_id`, `enabled`, `admin_enabled`, `is_trial`, `is_mag`, `is_e2`, `card_amount_cents`, `card_period` FROM `lines` WHERE `username` = ? AND `password` = ? LIMIT 2;', $rUsername, $rPassword);
 		$rRows = self::db()->get_rows() ?: [];
 		foreach ($rRows as $rRow) {
 			if (hash_equals((string) $rRow['username'], $rUsername)) {
@@ -270,17 +250,22 @@ final class Payments {
 		return $rRow;
 	}
 
-	/** What the shop shows a line: its expiry and the renewal it can buy. */
+	/** What the shop shows a line: its expiry, its card plan and what it may pay. */
 	public static function lineView(array $rLine): array {
-		$rProduct = self::renewalFor($rLine['package_id'] === null ? null : (int) $rLine['package_id']);
-		$rBlocked = empty($rLine['admin_enabled']);
+		$rPlan = LinePlan::of($rLine, SettingsManager::getAll());
+		$rRenewable = !empty($rLine['admin_enabled']);
+		$rOptions = [];
+		foreach (LinePlan::options($rPlan) as $rMonths => $rCents) {
+			$rOptions[] = ['months' => $rMonths, 'amount_cents' => $rCents];
+		}
 		return [
 			'id' => (int) $rLine['id'],
 			'username' => (string) $rLine['username'],
 			'exp_date' => $rLine['exp_date'] === null ? null : (int) $rLine['exp_date'],
 			'trial' => (bool) $rLine['is_trial'],
-			'renewable' => $rProduct !== null && !$rBlocked,
-			'product' => $rProduct === null || $rBlocked ? null : ['id' => $rProduct['id'], 'name' => (string) $rProduct['name'], 'price_cents' => $rProduct['price_cents'], 'duration' => (int) $rProduct['official_duration'] . ' ' . self::unit((string) $rProduct['official_duration_in'])],
+			'renewable' => $rRenewable,
+			'plan' => ['amount_cents' => $rPlan['amount_cents'], 'period' => $rPlan['period']],
+			'options' => $rRenewable ? $rOptions : [],
 		];
 	}
 
@@ -299,13 +284,15 @@ final class Payments {
 	}
 
 	/**
-	 * Open an order for a line's renewal or a reseller's credits, and its
-	 * checkout. The target is the one the payment node logged in a moment
-	 * ago; MAIN checks it again here.
+	 * Open an order: a line's renewal for some months of its card plan
+	 * (LinePlan; $rChoice is the months), or a reseller's credit pack
+	 * ($rChoice is the product). The target is the one the payment node
+	 * logged in a moment ago; MAIN checks it again here and works the price
+	 * out itself.
 	 *
-	 * @return array{ok: bool, reason?: string, order_ref?: string, checkout_url?: string, amount_cents?: int, currency?: string}
+	 * @return array{ok: bool, reason?: string, order_ref?: string, amount_cents?: int, currency?: string, description?: string}
 	 */
-	public static function open(int $rServerID, string $rKind, int $rProductID, int $rTargetID, string $rIP, ?int $rNow = null): array {
+	public static function open(int $rServerID, string $rKind, int $rChoice, int $rTargetID, string $rIP, ?int $rNow = null): array {
 		$rNow ??= time();
 		$rSettings = self::settings();
 		if (!$rSettings['enabled']) {
@@ -315,31 +302,42 @@ final class Payments {
 		if (!$rProvider->ready()) {
 			return ['ok' => false, 'reason' => 'PROVIDER_NOT_READY'];
 		}
-		$rProduct = self::product($rProductID);
-		if ($rProduct === null || !$rProduct['enabled'] || !$rProduct['sellable'] || $rProduct['kind'] !== $rKind) {
-			return ['ok' => false, 'reason' => 'NO_PRODUCT'];
-		}
 		$rLine = null;
 		$rReseller = null;
+		$rProductID = 0;
+		$rMonths = null;
 		if ($rKind === 'renew') {
-			self::db()->query('SELECT `id`, `username`, `package_id`, `admin_enabled` FROM `lines` WHERE `id` = ?;', $rTargetID);
+			self::db()->query('SELECT `id`, `username`, `admin_enabled`, `card_amount_cents`, `card_period` FROM `lines` WHERE `id` = ?;', $rTargetID);
 			$rLine = self::db()->get_row();
-			if (!$rLine || empty($rLine['admin_enabled']) || (int) $rLine['package_id'] !== (int) $rProduct['package_id']) {
+			if (!$rLine || empty($rLine['admin_enabled'])) {
 				return ['ok' => false, 'reason' => 'NOT_RENEWABLE'];
 			}
-			$rDescription = 'Renewal: ' . $rProduct['name'];
-		} else {
+			$rAmount = LinePlan::price(LinePlan::of($rLine, SettingsManager::getAll()), $rChoice);
+			if ($rAmount === null) {
+				return ['ok' => false, 'reason' => 'NO_PRODUCT'];
+			}
+			$rMonths = $rChoice;
+			$rDescription = 'Renewal: ' . $rMonths . ' month' . ($rMonths === 1 ? '' : 's');
+		} elseif ($rKind === 'credits') {
+			$rProduct = self::product($rChoice);
+			if ($rProduct === null || !$rProduct['enabled'] || !$rProduct['sellable'] || $rProduct['kind'] !== 'credits') {
+				return ['ok' => false, 'reason' => 'NO_PRODUCT'];
+			}
 			self::db()->query('SELECT `u`.`id`, `u`.`status`, `g`.`is_reseller` FROM `users` `u` LEFT JOIN `users_groups` `g` ON `g`.`group_id` = `u`.`member_group_id` WHERE `u`.`id` = ?;', $rTargetID);
 			$rReseller = self::db()->get_row();
 			if (!$rReseller || (int) $rReseller['status'] !== 1 || empty($rReseller['is_reseller'])) {
 				return ['ok' => false, 'reason' => 'NOT_A_RESELLER'];
 			}
+			$rProductID = (int) $rProduct['id'];
+			$rAmount = (int) $rProduct['price_cents'];
 			$rDescription = 'Credits: ' . $rProduct['name'];
+		} else {
+			return ['ok' => false, 'reason' => 'NO_PRODUCT'];
 		}
 		$rRef = self::newRef();
 		self::db()->query(
-			'INSERT INTO `payment_orders` (`order_ref`, `server_id`, `kind`, `product_id`, `line_id`, `reseller_id`, `amount_cents`, `currency`, `status`, `provider`, `customer_ip`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
-			$rRef, $rServerID, $rKind, $rProduct['id'], $rLine ? (int) $rLine['id'] : null, $rReseller ? (int) $rReseller['id'] : null, $rProduct['price_cents'], $rSettings['currency'], 'new', $rProvider->name(), filter_var($rIP, FILTER_VALIDATE_IP) ? $rIP : null, $rNow, $rNow
+			'INSERT INTO `payment_orders` (`order_ref`, `server_id`, `kind`, `product_id`, `line_id`, `reseller_id`, `months`, `amount_cents`, `currency`, `status`, `provider`, `customer_ip`, `created_at`, `updated_at`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);',
+			$rRef, $rServerID, $rKind, $rProductID, $rLine ? (int) $rLine['id'] : null, $rReseller ? (int) $rReseller['id'] : null, $rMonths, $rAmount, $rSettings['currency'], 'new', $rProvider->name(), filter_var($rIP, FILTER_VALIDATE_IP) ? $rIP : null, $rNow, $rNow
 		);
 		$rOrder = self::order($rRef);
 		if ($rOrder === null) {
@@ -469,15 +467,15 @@ final class Payments {
 			if ($rOrder['kind'] === 'renew') {
 				self::db()->query('SELECT `id`, `exp_date` FROM `lines` WHERE `id` = ?;', (int) $rOrder['line_id']);
 				$rLine = self::db()->get_row();
-				$rUnit = $rProduct ? self::unit((string) $rProduct['official_duration_in']) : null;
-				if (!$rLine || $rUnit === null || (int) $rProduct['official_duration'] <= 0) {
+				$rMonths = (int) ($rOrder['months'] ?? 0);
+				if (!$rLine || $rMonths <= 0) {
 					// Paid, but there is nothing to renew any more: the admin refunds or applies by hand.
-					self::mark($rRef, 'failed', ['detail' => 'apply: the line or its package is gone (paid: refund or renew by hand)'], $rNow, 'applying');
+					self::mark($rRef, 'failed', ['detail' => 'apply: the line is gone (paid: refund or renew by hand)'], $rNow, 'applying');
 					return ['ok' => false, 'status' => 'failed', 'reason' => 'TARGET_GONE'];
 				}
 				$rBefore = $rLine['exp_date'] === null ? null : (int) $rLine['exp_date'];
 				$rFrom = ($rBefore !== null && $rBefore > $rNow) ? $rBefore : $rNow;
-				$rAfter = (int) strtotime('+' . (int) $rProduct['official_duration'] . ' ' . $rUnit, $rFrom);
+				$rAfter = (int) strtotime('+' . $rMonths . ' months', $rFrom);
 				self::db()->query('UPDATE `lines` SET `exp_date` = ?, `is_trial` = 0 WHERE `id` = ?;', $rAfter, (int) $rLine['id']);
 				self::mark($rRef, 'applied', ['exp_before' => $rBefore, 'exp_after' => $rAfter, 'applied_at' => $rNow], $rNow, 'applying');
 				try {

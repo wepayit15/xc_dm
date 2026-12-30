@@ -15,6 +15,15 @@ Versions are listed newest first.
 
 ---
 
+## v086 (2026-12-30)
+
+- **Each line has its own card price** (`Domain/Payment/LinePlan`). On the line's edit page (Details tab, "Card price") the admin enters an amount and picks **per month** or **per year**; empty means the default card price, which the Payments page sets (10.00 per month). A monthly line can pay 1, 2, 3, 6 or 12 months, its amount times the months; a yearly line pays 12 months, its amount. Mass edit sets the card price of many lines at once, and the lines list shows each line's own price (or "default").
+- **MAIN prices every renewal from the line.** The payment node only names the months the customer picked (`pay_order` `months`); MAIN refuses months the line's plan does not offer (a single month on a yearly line, 4 months), works the amount out itself, keeps the months on the order (`payment_orders.months`) and adds exactly those months to the line's expiry once Viva confirms the payment. `pay_login` answers with the line's plan and the months it may pay.
+- **Renewal products by package are gone**; the Payments page keeps the **reseller credit packs**. Orders show the months a renewal bought.
+- Only the admin sets a line's card price: the reseller forms and API drop it.
+- Migrations `118_line_card_plan.sql` (`lines.card_amount_cents`, `card_period`), `119_payment_order_months.sql`, `120_payment_default_plan.sql` (default card price). New status `STATUS_INVALID_CARD_PLAN` (54) for a card price that does not read.
+- Tests: `PaymentsTest` (now 18: the plans and their months, an order priced from the line whatever the node sends, a yearly renewal, the line's plan on login).
+
 ## v085 (2026-12-30)
 
 - **Card payments, step 2: Viva Wallet on MAIN.** The payment node opens the Smart Checkout with its own keys (its customers, redirects and Viva's notices all stay on its own domain), and tells MAIN the Viva order code of the checkout it opened (new op `pay_checkout`, recorded once while the order is pending; no payment is taken before it). When the node reports a payment, MAIN asks Viva itself, with its own Smart Checkout client (OAuth, `GET /checkout/v2/transactions/{id}`): the transaction must be finished (`statusId` F), for this order's Viva code and reference, its amount and currency, before the line is renewed or the credits added (`Domain/Payment/VivaProvider`).

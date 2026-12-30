@@ -12,8 +12,9 @@ use XcVm\Infrastructure\Database\DatabaseAware;
  *
  *  - pay_catalogue: the products for sale and the currency.
  *  - pay_login: a line (username, password) or a reseller account checks
- *    in; the answer is what the shop shows (expiry, the renewal or credit
- *    packs it can buy), never a password or another line.
+ *    in; the answer is what the shop shows (expiry, the line's card plan
+ *    and the months it may pay, or the credit packs), never a password or
+ *    another line.
  *  - pay_order: open an order (Payments::open): its amount, currency and
  *    description, for the checkout the node opens with its own keys.
  *  - pay_checkout: the provider's order code for that checkout
@@ -125,13 +126,14 @@ final class PaymentApi {
 
 	private static function order(int $rServerID, array $rP, int $rNow): array {
 		$rKind = self::str($rP, 'kind', 16);
-		$rProduct = $rP['product_id'] ?? null;
+		// A renewal names the months the customer picked; a credit pack its product.
+		$rChoice = $rKind === 'renew' ? ($rP['months'] ?? null) : ($rP['product_id'] ?? null);
 		$rTarget = $rP['target_id'] ?? null;
 		$rIP = self::str($rP, 'ip', 45);
-		if (!in_array($rKind, Payments::KINDS, true) || !is_int($rProduct) || !is_int($rTarget) || $rIP === null) {
+		if (!in_array($rKind, Payments::KINDS, true) || !is_int($rChoice) || !is_int($rTarget) || $rIP === null) {
 			return ['ok' => false, 'error' => 'BAD_REQUEST'];
 		}
-		$rOut = Payments::open($rServerID, $rKind, $rProduct, $rTarget, $rIP, $rNow);
+		$rOut = Payments::open($rServerID, $rKind, $rChoice, $rTarget, $rIP, $rNow);
 		return $rOut['ok'] ? $rOut : ['ok' => false, 'error' => $rOut['reason'] ?? 'REFUSED'];
 	}
 

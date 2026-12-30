@@ -220,6 +220,8 @@ class ResellerAPI {
 	}
 
 	public static function processMAG(array $rData) {
+		// A line's card plan is the admin's (XC_DM v086): a reseller never sets it.
+		unset($rData['card_amount_cents'], $rData['card_period'], $rData['card_amount']);
 		return self::holdingTrials($rData, static fn() => self::saveMAG($rData));
 	}
 
@@ -623,6 +625,8 @@ class ResellerAPI {
 	 * @return array|false Result status payload, or false on authorization/validation failure.
 	 */
 	public static function processEnigma(array $rData) {
+		// A line's card plan is the admin's (XC_DM v086): a reseller never sets it.
+		unset($rData['card_amount_cents'], $rData['card_period'], $rData['card_amount']);
 		return self::holdingTrials($rData, static fn() => self::saveEnigma($rData));
 	}
 
@@ -1168,6 +1172,8 @@ class ResellerAPI {
 	 * @return array|false Result status payload, or false on authorization/validation failure.
 	 */
 	public static function processLine(array $rData) {
+		// A line's card plan is the admin's (XC_DM v086): a reseller never sets it.
+		unset($rData['card_amount_cents'], $rData['card_period'], $rData['card_amount']);
 		return self::holdingTrials($rData, static fn() => self::saveLine($rData));
 	}
 

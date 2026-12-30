@@ -3,6 +3,7 @@
 use PHPUnit\Framework\TestCase;
 use XcVm\Core\Auth\Authenticator;
 use XcVm\Core\Config\SettingsManager;
+use XcVm\Domain\Payment\LinePlan;
 use XcVm\Domain\Payment\PaymentApi;
 use XcVm\Domain\Payment\PaymentConfig;
 use XcVm\Domain\Payment\PaymentNodes;
@@ -84,21 +85,52 @@ final class PaymentsTest extends TestCase {
 	}
 
 	private function products(): void {
-		$this->assertSame([true, null], Payments::saveProduct(['kind' => 'renew', 'package_id' => 1, 'price' => '10', 'enabled' => 1]));
 		$this->assertSame([true, null], Payments::saveProduct(['kind' => 'credits', 'credits' => 50, 'price' => '40,50', 'enabled' => 1]));
 	}
 
-	public function testProductsAreCheckedAndSoldAtMainsPrice(): void {
-		$this->assertSame([false, 'payments_error_price'], Payments::saveProduct(['kind' => 'renew', 'package_id' => 1, 'price' => 'free']));
-		$this->assertSame([false, 'payments_error_package'], Payments::saveProduct(['kind' => 'renew', 'package_id' => 3, 'price' => '5']));
+	public function testCreditPacksAreCheckedAndSoldAtMainsPrice(): void {
+		$this->assertSame([false, 'payments_error_price'], Payments::saveProduct(['kind' => 'credits', 'credits' => 5, 'price' => 'free']));
+		$this->assertSame([false, 'payments_error_kind'], Payments::saveProduct(['kind' => 'renew', 'package_id' => 1, 'price' => '5']), 'renewals are line plans now');
 		$this->assertSame([false, 'payments_error_credits'], Payments::saveProduct(['kind' => 'credits', 'credits' => 0, 'price' => '5']));
 		$this->products();
-		$this->assertSame([false, 'payments_error_duplicate'], Payments::saveProduct(['kind' => 'renew', 'package_id' => 1, 'price' => '12']));
 		$rCat = Payments::catalogue();
 		$this->assertSame('EUR', $rCat['currency']);
-		$this->assertSame([['TSN 1 MONTH', 1000, '1 months'], ['50 credits', 4050, null]], array_map(static fn(array $rP): array => [$rP['name'], $rP['price_cents'], $rP['duration']], $rCat['products']));
+		$this->assertSame([['50 credits', 4050, 50]], array_map(static fn(array $rP): array => [$rP['name'], $rP['price_cents'], $rP['credits']], $rCat['products']));
 		$this->assertSame(1250, Payments::cents('12.5'));
 		$this->assertNull(Payments::cents('-3'));
+	}
+
+	public function testALinesOwnPlanDecidesWhatItPays(): void {
+		$rDefault = LinePlan::of([], []);
+		$this->assertSame(['amount_cents' => 1000, 'period' => 'month', 'own' => false], $rDefault);
+		$this->assertSame([1 => 1000, 2 => 2000, 3 => 3000, 6 => 6000, 12 => 12000], LinePlan::options($rDefault));
+		$rSeven = LinePlan::of(['card_amount_cents' => 700, 'card_period' => 'month'], []);
+		$this->assertSame([1 => 700, 2 => 1400, 3 => 2100, 6 => 4200, 12 => 8400], LinePlan::options($rSeven));
+		$rYear = LinePlan::of(['card_amount_cents' => 9000, 'card_period' => 'year'], []);
+		$this->assertSame([12 => 9000], LinePlan::options($rYear), 'a yearly line pays 12 months only');
+		$this->assertNull(LinePlan::price($rYear, 1));
+		$this->assertSame(['amount_cents' => 1500, 'period' => 'month', 'own' => false], LinePlan::of(['card_amount_cents' => null], ['payments_default_cents' => 1500, 'payments_default_period' => 'month']));
+		$this->assertSame([700, 'month'], LinePlan::fromForm('7', 'month'));
+		$this->assertSame([9000, 'year'], LinePlan::fromForm('90,00', 'year'));
+		$this->assertSame([null, null], LinePlan::fromForm('', 'year'));
+		$this->assertNull(LinePlan::fromForm('seven', 'month'));
+		$this->assertNull(LinePlan::fromForm('7', 'week'));
+	}
+
+	public function testOrdersArePricedFromTheLineNotTheNode(): void {
+		$this->rDb->query("UPDATE `lines` SET `card_amount_cents` = 700, `card_period` = 'month' WHERE `id` = 10");
+		$rOpen = PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 3, 'target_id' => 10, 'ip' => '203.0.113.4', 'amount_cents' => 1], self::NOW);
+		$this->assertSame(2100, $rOpen['amount_cents']);
+		$this->assertSame('Renewal: 3 months', $rOpen['description']);
+		$this->assertSame('NO_PRODUCT', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 4, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW)['error'], 'not a choice');
+		$this->rDb->query("UPDATE `lines` SET `card_amount_cents` = 9000, `card_period` = 'year' WHERE `id` = 10");
+		$this->assertSame('NO_PRODUCT', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 1, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW)['error'], 'a yearly line pays no single month');
+		$rYear = PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 12, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW);
+		$this->assertSame(9000, $rYear['amount_cents']);
+		$this->assertTrue(Payments::checkoutOpened(5, $rYear['order_ref'], '7777777777777777', self::NOW)['ok']);
+		self::$rPaid['tx-year01'] = ['paid' => true, 'provider_ref' => '7777777777777777', 'amount_cents' => 9000, 'currency' => 'EUR'];
+		$this->assertSame((int) strtotime('+12 months', self::NOW + 86400 * 10), Payments::confirm(5, $rYear['order_ref'], 'tx-year01', self::NOW)['exp_date']);
+		$this->assertSame('NOT_RENEWABLE', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 1, 'target_id' => 11, 'ip' => '203.0.113.4'], self::NOW)['error'], 'a banned line');
 	}
 
 	public function testOnlyAPaymentNodeIsAnswered(): void {
@@ -109,15 +141,15 @@ final class PaymentsTest extends TestCase {
 		$this->assertSame(['ok' => false, 'error' => 'DISABLED'], PaymentApi::handle('pay_catalogue', 5, [], self::NOW));
 	}
 
-	public function testALineLogsInAndSeesItsRenewal(): void {
-		$this->products();
+	public function testALineLogsInAndSeesItsPlan(): void {
 		$rOut = PaymentApi::handle('pay_login', 5, ['who' => 'line', 'username' => 'anna', 'password' => 'Secret123x', 'ip' => '203.0.113.4'], self::NOW);
 		$this->assertTrue($rOut['ok']);
-		$this->assertSame(['id' => 10, 'username' => 'anna', 'exp_date' => self::NOW + 86400 * 10, 'trial' => false, 'renewable' => true, 'product' => ['id' => 1, 'name' => 'TSN 1 MONTH', 'price_cents' => 1000, 'duration' => '1 months']], $rOut['line']);
+		$this->assertSame(['id' => 10, 'username' => 'anna', 'exp_date' => self::NOW + 86400 * 10, 'trial' => false, 'renewable' => true, 'plan' => ['amount_cents' => 1000, 'period' => 'month'], 'options' => [['months' => 1, 'amount_cents' => 1000], ['months' => 2, 'amount_cents' => 2000], ['months' => 3, 'amount_cents' => 3000], ['months' => 6, 'amount_cents' => 6000], ['months' => 12, 'amount_cents' => 12000]]], $rOut['line']);
 		$this->assertArrayNotHasKey('password', $rOut['line']);
-		// A banned line and a line whose package is not for sale cannot renew here.
-		$this->assertFalse(PaymentApi::handle('pay_login', 5, ['who' => 'line', 'username' => 'bob', 'password' => 'Other456yy', 'ip' => '203.0.113.4'], self::NOW)['line']['renewable']);
-		$this->assertFalse(PaymentApi::handle('pay_login', 5, ['who' => 'line', 'username' => 'carl', 'password' => 'Carl789zzz', 'ip' => '203.0.113.4'], self::NOW)['line']['renewable']);
+		// A banned line cannot renew here.
+		$rBob = PaymentApi::handle('pay_login', 5, ['who' => 'line', 'username' => 'bob', 'password' => 'Other456yy', 'ip' => '203.0.113.4'], self::NOW)['line'];
+		$this->assertFalse($rBob['renewable']);
+		$this->assertSame([], $rBob['options']);
 	}
 
 	public function testWrongLoginsAreLimited(): void {
@@ -141,11 +173,11 @@ final class PaymentsTest extends TestCase {
 
 	public function testARenewalIsPaidAndAppliedOnce(): void {
 		$this->products();
-		$rOpen = PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'product_id' => 1, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW);
+		$rOpen = PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 1, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW);
 		$this->assertTrue($rOpen['ok']);
 		$this->assertSame(1000, $rOpen['amount_cents']);
 		$this->assertSame('EUR', $rOpen['currency']);
-		$this->assertSame('Renewal: TSN 1 MONTH', $rOpen['description']);
+		$this->assertSame('Renewal: 1 month', $rOpen['description']);
 		$rRef = $rOpen['order_ref'];
 		$rProviderRef = '1234567890123456';
 		// No payment is taken before the node says which checkout it opened.
@@ -200,17 +232,10 @@ final class PaymentsTest extends TestCase {
 		$this->assertSame('MISMATCH', Payments::confirm(5, $rB, 'tx-shared1', self::NOW)['reason']);
 	}
 
-	public function testAnOrderNeedsTheLinesOwnPackage(): void {
-		$this->products();
-		Payments::saveProduct(['kind' => 'renew', 'package_id' => 2, 'price' => '25', 'enabled' => 1]);
-		$this->assertSame('NOT_RENEWABLE', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'product_id' => 3, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW)['error']);
-		$this->assertSame('NO_PRODUCT', PaymentApi::handle('pay_order', 5, ['kind' => 'credits', 'product_id' => 1, 'target_id' => 4, 'ip' => '203.0.113.4'], self::NOW)['error']);
-		$this->assertSame('BAD_REQUEST', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'product_id' => '1', 'target_id' => 10, 'ip' => '203.0.113.4', 'amount_cents' => 1], self::NOW)['error']);
-	}
 
 	public function testResellerCreditsArePaidOnce(): void {
 		$this->products();
-		$rOpen = PaymentApi::handle('pay_order', 5, ['kind' => 'credits', 'product_id' => 2, 'target_id' => 4, 'ip' => '203.0.113.4'], self::NOW);
+		$rOpen = PaymentApi::handle('pay_order', 5, ['kind' => 'credits', 'product_id' => 1, 'target_id' => 4, 'ip' => '203.0.113.4'], self::NOW);
 		$this->assertSame(4050, $rOpen['amount_cents']);
 		$this->assertTrue(Payments::checkoutOpened(5, $rOpen['order_ref'], '5555555555555555', self::NOW)['ok']);
 		self::$rPaid['tx-credit1'] = ['paid' => true, 'provider_ref' => '5555555555555555', 'amount_cents' => 4050, 'currency' => 'EUR'];
@@ -220,13 +245,13 @@ final class PaymentsTest extends TestCase {
 		$this->assertEquals(55, (float) $this->rDb->get_row()['credits']);
 		$this->rDb->query('SELECT COUNT(*) AS `n` FROM `users_credits_logs` WHERE `target_id` = 4');
 		$this->assertSame(1, (int) $this->rDb->get_row()['n']);
-		$this->assertSame('NOT_A_RESELLER', Payments::open(5, 'credits', 2, 1, '203.0.113.4', self::NOW)['reason'], 'an admin account buys no credits');
+		$this->assertSame('NOT_A_RESELLER', Payments::open(5, 'credits', 1, 1, '203.0.113.4', self::NOW)['reason'], 'an admin account buys no credits');
 	}
 
 	public function testWithoutAProviderNothingOpens(): void {
 		$this->products();
 		Payments::useProvider(null);
-		$this->assertSame('PROVIDER_NOT_READY', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'product_id' => 1, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW)['error']);
+		$this->assertSame('PROVIDER_NOT_READY', PaymentApi::handle('pay_order', 5, ['kind' => 'renew', 'months' => 1, 'target_id' => 10, 'ip' => '203.0.113.4'], self::NOW)['error']);
 	}
 
 	public function testAServerWithStreamsCannotBecomeAPaymentNode(): void {

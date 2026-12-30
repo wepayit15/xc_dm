@@ -22,8 +22,8 @@ class PaymentAjaxController extends BaseAjaxController {
 	/** action=payments_settings_save */
 	public function saveSettings(): never {
 		$this->guard();
-		$rOk = Payments::saveSettings((bool) RequestManager::get('payments_enabled'), (string) RequestManager::get('payments_currency'));
-		$this->json(['result' => $rOk, 'error' => $rOk ? null : 'payments_error_currency']);
+		$rError = Payments::saveSettings((bool) RequestManager::get('payments_enabled'), (string) RequestManager::get('payments_currency'), RequestManager::get('payments_default_amount'), RequestManager::get('payments_default_period'));
+		$this->json(['result' => $rError === null, 'error' => $rError]);
 	}
 
 	/** action=payments_product_save */

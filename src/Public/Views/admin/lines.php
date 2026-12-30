@@ -112,6 +112,7 @@ $rStatusFilters = [1 => 'Active', 2 => 'Disabled', 3 => 'Banned', 4 => 'Expired'
                     <th class="text-center"><?= $language::get('active'); ?></th>
                     <th class="text-center"><?= $language::get('connections'); ?></th>
                     <th class="text-center"><?= $language::get('expiration'); ?></th>
+                    <th class="text-center"><?= $language::get('line_card_plan'); ?></th>
                     <th class="text-center"><?= $language::get('last_connection'); ?></th>
                     <th class="text-center"><?= $language::get('actions'); ?></th>
                 </tr>
@@ -459,7 +460,7 @@ LayoutRenderer::renderFooter('admin');
             },
             columnDefs: [{
                 orderable: false,
-                targets: [0, 1, 8, 9, 14].concat(redis ? [7, 10] : [])
+                targets: [0, 1, 8, 9, 15].concat(redis ? [7, 10] : [])
             }],
             columns: [{
                     data: null,
@@ -556,6 +557,13 @@ LayoutRenderer::renderFooter('admin');
                         var parts = String(d).split(' ');
                         var body = esc(parts[0]) + (parts[1] ? '<br><small class="text-body-secondary">' + esc(parts[1]) + '</small>' : '');
                         return row.exp_expired ? '<span class="text-danger">' + body + '</span>' : body;
+                    }
+                },
+                {
+                    data: 'card',
+                    className: 'text-center text-nowrap',
+                    render: function(d) {
+                        return d ? esc(d) : '<span class="text-body-secondary small"><?= htmlspecialchars($language::get('line_card_plan_default'), ENT_QUOTES); ?></span>';
                     }
                 },
                 {

@@ -2,7 +2,6 @@
 
 namespace XcVm\Public\Controllers\Admin;
 
-use XcVm\Domain\Line\PackageService;
 use XcVm\Domain\Payment\PaymentConfig;
 use XcVm\Domain\Payment\PaymentNodes;
 use XcVm\Domain\Payment\Payments;
@@ -26,7 +25,6 @@ class PaymentController extends BaseAdminController {
 		$this->render('payments', [
 			'rPaySettings' => Payments::settings(),
 			'rProducts' => Payments::products(),
-			'rPackages' => array_values(array_filter(PackageService::getAll() ?: [], static fn(array $rPackage): bool => (int) ($rPackage['official_duration'] ?? 0) > 0)),
 			'rOrders' => Payments::orders(),
 			'rTotals' => Payments::totals(),
 			'rNodes' => PaymentNodes::all(),

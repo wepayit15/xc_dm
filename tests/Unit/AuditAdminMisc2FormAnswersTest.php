@@ -36,6 +36,11 @@ final class AuditAdminMisc2FormAnswersTest extends TestCase {
 		};
 		// The expression is this repository's own source, matched above: no input reaches it.
 		$rTexts = json_decode((string) eval('return ' . $rMap[1] . ';'), true);
+		// XC_DM v086: the line form also says what a refused card price needs.
+		if ($rForm === 'line') {
+			$this->assertSame('Enter the card price as an amount, for example 7 or 90.00, or leave it empty for the default.', $rTexts[STATUS_INVALID_CARD_PLAN] ?? null);
+			unset($rTexts[STATUS_INVALID_CARD_PLAN]);
+		}
 		$this->assertSame([
 			STATUS_INVALID_USERNAME => 'The username cannot contain a slash (/).',
 			STATUS_INVALID_PASSWORD => 'The password cannot contain a slash (/).',

@@ -16,6 +16,7 @@ use XcVm\Domain\Stream\ConnectionTracker;
 use XcVm\Domain\User\UserRepository;
 use XcVm\Infrastructure\Database\DatabaseAware;
 use XcVm\Domain\Security\PasswordPolicy;
+use XcVm\Domain\Payment\LinePlan;
 
 /**
  * LineService — line service
@@ -114,6 +115,15 @@ class LineService {
 
 			if (isset($rData['c_max_connections'])) {
 				$rArray['max_connections'] = intval($rData['max_connections']);
+			}
+
+			// XC_DM v086: the card plan of every selected line (LinePlan).
+			if (isset($rData['c_card_plan'])) {
+				$rPlan = LinePlan::fromForm($rData['card_amount'] ?? '', $rData['card_period'] ?? 'month');
+				if ($rPlan === null) {
+					return ['status' => STATUS_INVALID_CARD_PLAN, 'data' => $rData];
+				}
+				[$rArray['card_amount_cents'], $rArray['card_period']] = $rPlan;
 			}
 
 			if (isset($rData['c_exp_date'])) {
@@ -221,6 +231,20 @@ class LineService {
 
 			if (!self::credentialAllowed($rArray['password'], $rLine['password'] ?? null) || !PasswordPolicy::allowed(SettingsManager::getAll(), $rArray['password'], $rArray['username'], $rLine['password'] ?? null)) {
 				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
+			}
+
+			// The line's card plan (XC_DM v086, LinePlan): an amount per month or
+			// per year, or empty for the panel's default. Never taken raw.
+			unset($rArray['card_amount_cents'], $rArray['card_period']);
+			if (array_key_exists('card_amount', $rData)) {
+				$rPlan = LinePlan::fromForm($rData['card_amount'], $rData['card_period'] ?? 'month');
+				if ($rPlan === null) {
+					return ['status' => STATUS_INVALID_CARD_PLAN, 'data' => $rData];
+				}
+				[$rArray['card_amount_cents'], $rArray['card_period']] = $rPlan;
+			} elseif ($rLine) {
+				$rArray['card_amount_cents'] = $rLine['card_amount_cents'] ?? null;
+				$rArray['card_period'] = $rLine['card_period'] ?? null;
 			}
 
 			// A new line starts at 1; an edit keeps the line's own value unless
