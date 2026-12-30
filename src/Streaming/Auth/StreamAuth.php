@@ -123,10 +123,10 @@ class StreamAuth {
 		}
 		if ($rUserInfo['max_connections'] != 0) {
 			if (!$rIsHMAC) {
-				if (!empty($rUserInfo['pair_id'])) {
-					ConnectionLimiter::closeConnections($rUserInfo['pair_id'], $rUserInfo['max_connections'], null, '', $rIP, $rUserAgent, $rUUID);
-				}
-				ConnectionLimiter::closeConnections($rUserInfo['id'], $rUserInfo['max_connections'], null, '', $rIP, $rUserAgent, $rUUID);
+				// XC_DM v088: a line and its paired devices share the limit: their
+				// connections are counted as one (ConnectionLimiter::pairGroup()).
+				$rGroup = ConnectionLimiter::pairGroup((int) $rUserInfo['id'], empty($rUserInfo['pair_id']) ? null : (int) $rUserInfo['pair_id']);
+				ConnectionLimiter::closeConnections(count($rGroup) > 1 ? $rGroup : (int) $rUserInfo['id'], $rUserInfo['max_connections'], null, '', $rIP, $rUserAgent, $rUUID);
 			} else {
 				ConnectionLimiter::closeConnections(null, $rUserInfo['max_connections'], $rIsHMAC, $rIdentifier, $rIP, $rUserAgent, $rUUID);
 			}

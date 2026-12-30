@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v088 (2026-12-30)
+
+- **A line and its paired devices share one connection limit.** A MAG or Enigma2 device paired to a line (the Paired Line, or the app line made with it in v087) used its own limit: with 1 connection each, the box and an app played at the same time. Now the line, its paired devices and the line they follow are counted as one group (`ConnectionLimiter::pairGroup()`, one indexed query on `lines.pair_id`, on the server that enforces the limit): when any of them starts a stream over the limit, the oldest stream of the group is closed, whichever device it is on. Both enforcement paths use it: the stream check (`StreamAuth::validateConnections`) and MAIN's cluster admission (`ConnectionAdmission::enforce`, the queued cut). `ConnectionLimiter::closeConnections()` takes the group's line ids (MySQL `lines_live`, or each line's Redis set).
+- A line in no pair is enforced as before, by itself.
+- Tests: `ConnectionPairGroupTest` (alone, the app line and its devices, a device and its line, no database); `ConnectionAdmissionTest` follows the group cut.
+
 ## v087 (2026-12-30)
 
 - **An app line made with a MAG or Enigma2 device** (`Domain/Device/PairedLine`). The Add/Edit MAG and Enigma2 windows, for the admin and for resellers, have **"Also create an app line"**: an app username and password (each made for you when left empty: a 10-character username no line has, a password that meets the strong-password rule). On save the panel stores an ordinary line, a copy of the device's line as the window saves it (package, bouquets, expiry, owner, countries, card price, connections), and pairs the device to it, so the device follows the line from then on and renewing the line renews both. A reseller pays the package once, with the device; the line and the device are stored in one transaction, or neither. The window then opens the new line, with its username and password. Shown only while the device has no paired line and is no trial; a paired line picked in the admin window replaces it.

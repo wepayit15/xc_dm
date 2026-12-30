@@ -44,7 +44,7 @@ final class ConnectionAdmissionTest extends TestCase {
 		// The store is down unless a test wires its own Redis (redis()): with the
 		// real xcvm_core loaded the default connector would reach the host's.
 		RedisManager::useConnector(static fn() => null);
-		ConnectionAdmission::useEnforcer(function (?int $rLine, int $rRoom, ?int $rHMAC, string $rIdentifier, ?string $rIP = null, ?string $rUA = null, ?string $rUUID = null): void {
+		ConnectionAdmission::useEnforcer(function (int|array|null $rLine, int $rRoom, ?int $rHMAC, string $rIdentifier, ?string $rIP = null, ?string $rUA = null, ?string $rUUID = null): void {
 			$this->rCuts[] = [$rLine, $rRoom, $rHMAC, $rIdentifier];
 			$this->rCutUUIDs[] = $rUUID;
 		}, fn(): int => $this->rNow);
@@ -212,7 +212,7 @@ final class ConnectionAdmissionTest extends TestCase {
 
 	public function testPairsAndHmacIdentities(): void {
 		$this->admit($this->token(str_repeat('a', 32), 5, 1, ['user_info' => ['id' => 42, 'max_connections' => 1, 'pair_id' => 43]]));
-		$this->assertSame([[43, 0, null, ''], [42, 0, null, '']], $this->rCuts, 'the pair too, as the node does at open');
+		$this->assertSame([[[42, 43], 0, null, '']], $this->rCuts, 'the line and its pair, counted as one (v088)');
 		$this->rCuts = [];
 		$this->admit($this->token(str_repeat('b', 32), 5, 3, ['hmac_id' => 3, 'identifier' => 'dev', 'user_info' => ['id' => null, 'max_connections' => 3]]));
 		$this->assertSame([[null, 2, 3, 'dev']], $this->rCuts);
@@ -298,8 +298,8 @@ final class ConnectionAdmissionTest extends TestCase {
 			// viewer itself: both are still on their way, so neither leaves room.
 			$this->forNode(['uuid' => str_repeat('b', 32), 'line_id' => 42, 'stream_id' => 100, 'ip' => '10.0.0.2', 'ua' => 'Kodi']);
 			$this->assertSame(2, ConnectionLimits::drain());
-			$this->assertSame([[43, 0, null, ''], [42, 0, null, ''], [43, 0, null, ''], [42, 0, null, '']], $this->rCuts);
-			$this->assertSame([$rUUID, $rUUID, str_repeat('b', 32), str_repeat('b', 32)], $this->rCutUUIDs, 'the viewer asking is never cut');
+			$this->assertSame([[[42, 43], 0, null, ''], [[42, 43], 0, null, '']], $this->rCuts);
+			$this->assertSame([$rUUID, str_repeat('b', 32)], $this->rCutUUIDs, 'the viewer asking is never cut');
 		} finally {
 			ConnectionLimits::useQueue(null);
 			exec('rm -rf ' . escapeshellarg($rDir));
@@ -314,7 +314,7 @@ final class ConnectionAdmissionTest extends TestCase {
 			// The node recorded it before the loop ran: open, and so already counted.
 			$this->rDb->query('INSERT INTO `lines_live` (`uuid`, `server_id`, `user_id`) VALUES (?, 5, 42)', $rUUID);
 			ConnectionLimits::drain();
-			$this->assertSame([[43, 2, null, ''], [42, 2, null, '']], $this->rCuts);
+			$this->assertSame([[[42, 43], 2, null, '']], $this->rCuts);
 
 			// Another node's viewer under that uuid: not this node's to admit.
 			$this->rCuts = [];
@@ -329,7 +329,7 @@ final class ConnectionAdmissionTest extends TestCase {
 			$this->forNode(['uuid' => $rEnded, 'line_id' => 42, 'stream_id' => 100, 'ip' => '10.0.0.1', 'ua' => 'VLC']);
 			$this->rDb->query('INSERT INTO `lines_live` (`uuid`, `server_id`, `user_id`, `hls_end`) VALUES (?, 5, 42, 1)', $rEnded);
 			ConnectionLimits::drain();
-			$this->assertSame([[43, 0, null, ''], [42, 0, null, '']], $this->rCuts, 'max 2, less a in flight, less this viewer');
+			$this->assertSame([[[42, 43], 0, null, '']], $this->rCuts, 'max 2, less a in flight, less this viewer');
 		} finally {
 			ConnectionLimits::useQueue(null);
 			exec('rm -rf ' . escapeshellarg($rDir));
@@ -352,14 +352,14 @@ final class ConnectionAdmissionTest extends TestCase {
 			// A (open) with B in flight, and B with A open: 2 of 2 either way, so
 			// each cut leaves the one open connection its room. A is counted
 			// once, not also as B's reservation in flight.
-			$this->assertSame([[43, 1, null, ''], [42, 1, null, ''], [43, 1, null, ''], [42, 1, null, '']], $this->rCuts);
+			$this->assertSame([[[42, 43], 1, null, ''], [[42, 43], 1, null, '']], $this->rCuts);
 
 			// B opens too before its (repeated) cut runs: both open, nothing in flight.
 			$this->rCuts = [];
 			$this->forNode(['uuid' => $rB, 'line_id' => 42, 'stream_id' => 100, 'ip' => '10.0.0.2', 'ua' => 'Kodi']);
 			$this->assertTrue(ConnectionIngest::upsert(5, ['uuid' => $rB, 'user_id' => 42, 'stream_id' => 100, 'server_id' => 5, 'container' => 'ts', 'date_start' => self::T]));
 			ConnectionLimits::drain();
-			$this->assertSame([[43, 2, null, ''], [42, 2, null, '']], $this->rCuts);
+			$this->assertSame([[[42, 43], 2, null, '']], $this->rCuts);
 		} finally {
 			ConnectionLimits::useQueue(null);
 			exec('rm -rf ' . escapeshellarg($rDir));
@@ -422,8 +422,8 @@ final class ConnectionAdmissionTest extends TestCase {
 			$this->assertSame($rFirst, $this->forNode($rAsk));
 			$this->assertSame(1, $this->reservations(), 'one reservation, refreshed');
 			ConnectionLimits::drain();
-			// One cut (the pair, then the line) for the viewer, however often it asked.
-			$this->assertSame([1, 1], array_column($this->rCuts, 1), 'the viewer never counts itself as in flight');
+			// One cut (the line and its pair together) for the viewer, however often it asked.
+			$this->assertSame([1], array_column($this->rCuts, 1), 'the viewer never counts itself as in flight');
 		} finally {
 			ConnectionLimits::useQueue(null);
 			exec('rm -rf ' . escapeshellarg($rDir));

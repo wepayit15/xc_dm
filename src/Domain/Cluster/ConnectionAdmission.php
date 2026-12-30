@@ -713,18 +713,19 @@ LUA;
 	}
 
 	/**
-	 * Cut an identity's open connections to $rRoom: a line's pair first, then
-	 * the line; or an HMAC identity. The viewer $rUUID is never cut.
+	 * Cut an identity's open connections to $rRoom: a line with its paired
+	 * devices, counted together (v088); or an HMAC identity. The viewer
+	 * $rUUID is never cut.
 	 */
 	private static function enforce(?int $rLineID, int $rPairID, int $rRoom, ?int $rHMAC, string $rIdentifier, ?string $rIP, ?string $rUserAgent, string $rUUID): void {
 		if ($rHMAC !== null) {
 			self::limit(null, $rRoom, $rHMAC, $rIdentifier, $rIP, $rUserAgent, $rUUID);
 			return;
 		}
-		if ($rPairID !== 0) {
-			self::limit($rPairID, $rRoom, null, '', $rIP, $rUserAgent, $rUUID);
-		}
-		self::limit($rLineID, $rRoom, null, '', $rIP, $rUserAgent, $rUUID);
+		// XC_DM v088: a line and its paired devices share the limit: their
+		// connections are counted as one (ConnectionLimiter::pairGroup()).
+		$rGroup = $rLineID !== null ? ConnectionLimiter::pairGroup($rLineID, $rPairID !== 0 ? $rPairID : null) : [];
+		self::limit(count($rGroup) > 1 ? $rGroup : $rLineID, $rRoom, null, '', $rIP, $rUserAgent, $rUUID);
 	}
 
 	/**
@@ -732,7 +733,7 @@ LUA;
 	 * viewer's IP as REMOTE_ADDR, which the limiter reads to prefer the
 	 * requesting device: in MAIN's loop there is none.
 	 */
-	private static function limit(?int $rLineID, int $rRoom, ?int $rHMAC, string $rIdentifier, ?string $rIP, ?string $rUserAgent, string $rUUID): void {
+	private static function limit(int|array|null $rLineID, int $rRoom, ?int $rHMAC, string $rIdentifier, ?string $rIP, ?string $rUserAgent, string $rUUID): void {
 		if (self::$rEnforce !== null) {
 			(self::$rEnforce)($rLineID, $rRoom, $rHMAC, $rIdentifier, $rIP, $rUserAgent, $rUUID);
 			return;

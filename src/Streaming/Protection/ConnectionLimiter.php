@@ -26,11 +26,39 @@ class ConnectionLimiter {
 	}
 
 	/**
+	 * The lines that share one connection limit with this one (XC_DM v088): a
+	 * line and the MAG or Enigma2 devices paired to it (their line's
+	 * `pair_id` names it), seen from any of them. A line in no pair is alone:
+	 * [its id]. One indexed query (`lines.pair_id`), on the server that
+	 * enforces the limit.
+	 *
+	 * @return int[] The line's id first.
+	 */
+	public static function pairGroup(int $rLineID, ?int $rPairID): array {
+		global $db;
+		$rHead = ($rPairID !== null && $rPairID > 0) ? $rPairID : $rLineID;
+		$rGroup = [$rLineID, $rHead];
+		try {
+			if ($db && $db->query('SELECT `id` FROM `lines` WHERE `pair_id` = ?;', $rHead)) {
+				foreach ($db->get_rows() ?: [] as $rRow) {
+					$rGroup[] = (int) $rRow['id'];
+				}
+			}
+		} catch (\Throwable) {
+			// Unreadable: the line and its pair, as before.
+		}
+		return array_values(array_unique(array_map('intval', $rGroup)));
+	}
+
+	/**
 	 * Enforce a line's connection limit by closing its oldest connections,
 	 * preferring ones from the requesting device (same IP + user agent), then the
 	 * same IP, then any.
 	 *
-	 * @param int|null    $rUserID        Line id (null for an HMAC identity).
+	 * @param int|int[]|null $rUserID     Line id (null for an HMAC identity), or
+	 *                                    the lines that share one limit: a line
+	 *                                    and its paired devices (pairGroup(),
+	 *                                    XC_DM v088), counted together.
 	 * @param int         $rMaxConnections The line's limit.
 	 * @param int|null    $rIsHMAC        HMAC id, or null for a line.
 	 * @param string      $rIdentifier    HMAC identifier.
@@ -42,7 +70,7 @@ class ConnectionLimiter {
 	 *                                    pid 0, so the new viewer could evict itself.
 	 * @return int|null Connections closed, or null when within the limit.
 	 */
-	public static function closeConnections(?int $rUserID, int $rMaxConnections, ?int $rIsHMAC = null, string $rIdentifier = '', ?string $rIP = null, ?string $rUserAgent = null, ?string $rCurrentUUID = null) {
+	public static function closeConnections(int|array|null $rUserID, int $rMaxConnections, ?int $rIsHMAC = null, string $rIdentifier = '', ?string $rIP = null, ?string $rUserAgent = null, ?string $rCurrentUUID = null) {
 		global $rSettings, $rServers, $db;
 		// Asked for only where the viewers are: with them in MySQL (the default)
 		// every viewer request still connected to Redis, authenticated and
@@ -55,9 +83,19 @@ class ConnectionLimiter {
 			$rConnections = [];
 			// An HMAC identity's connections are keyed by "<hmac_id>_<identifier>",
 			// not a line id (which is null for it).
-			$rIdentity = $rIsHMAC ? $rIsHMAC . '_' . $rIdentifier : intval($rUserID);
-			$rKeys = $redis->zRangeByScore('LINE#' . $rIdentity, '-inf', '+inf');
-			$rKeys = is_array($rKeys) ? $rKeys : [];
+			if (!$rIsHMAC && is_array($rUserID)) {
+				// A pair's lines: every one's connections, counted as one.
+				$rKeys = [];
+				foreach (array_unique(array_map('intval', $rUserID)) as $rLineID) {
+					$rLineKeys = $redis->zRangeByScore('LINE#' . $rLineID, '-inf', '+inf');
+					$rKeys = array_merge($rKeys, is_array($rLineKeys) ? $rLineKeys : []);
+				}
+				$rKeys = array_values(array_unique($rKeys));
+			} else {
+				$rIdentity = $rIsHMAC ? $rIsHMAC . '_' . $rIdentifier : intval($rUserID);
+				$rKeys = $redis->zRangeByScore('LINE#' . $rIdentity, '-inf', '+inf');
+				$rKeys = is_array($rKeys) ? $rKeys : [];
+			}
 			$rToKill = count($rKeys) - $rMaxConnections;
 			if ($rToKill > 0) {
 				foreach (array_map('igbinary_unserialize', $redis->mGet($rKeys)) as $rConnection) {
@@ -74,6 +112,10 @@ class ConnectionLimiter {
 		} else {
 			if ($rIsHMAC) {
 				$db->query('SELECT `lines_live`.*, `on_demand` FROM `lines_live` LEFT JOIN `streams_servers` ON `streams_servers`.`stream_id` = `lines_live`.`stream_id` AND `streams_servers`.`server_id` = `lines_live`.`server_id` WHERE `lines_live`.`hmac_id` = ? AND `lines_live`.`hls_end` = 0 AND `lines_live`.`hmac_identifier` = ? ORDER BY `lines_live`.`activity_id` ASC', $rIsHMAC, $rIdentifier);
+			} elseif (is_array($rUserID)) {
+				// A pair's lines: every one's connections, oldest first, counted as one.
+				$rIDs = array_values(array_unique(array_map('intval', $rUserID)));
+				$db->query('SELECT `lines_live`.*, `on_demand` FROM `lines_live` LEFT JOIN `streams_servers` ON `streams_servers`.`stream_id` = `lines_live`.`stream_id` AND `streams_servers`.`server_id` = `lines_live`.`server_id` WHERE `lines_live`.`user_id` IN (' . implode(',', array_fill(0, count($rIDs), '?')) . ') AND `lines_live`.`hls_end` = 0 ORDER BY `lines_live`.`activity_id` ASC', ...$rIDs);
 			} else {
 				$db->query('SELECT `lines_live`.*, `on_demand` FROM `lines_live` LEFT JOIN `streams_servers` ON `streams_servers`.`stream_id` = `lines_live`.`stream_id` AND `streams_servers`.`server_id` = `lines_live`.`server_id` WHERE `lines_live`.`user_id` = ? AND `lines_live`.`hls_end` = 0 ORDER BY `lines_live`.`activity_id` ASC', $rUserID);
 			}
