@@ -3,7 +3,7 @@
 Every released XC_DM version, newest first, with the exact code it was built from.
 Click a commit to browse the code at that version, or download it with GitHub's **Code → Download ZIP** from that page.
 
-- **Current:** v083 (installed on all servers since 2026-12-30).
+- **Current:** v084 (installed on all servers since 2026-12-30).
 - **Stable baseline:** v042, the fast-zapping, on-demand-safe reference ([docs/V042-BASELINE.md](docs/V042-BASELINE.md)).
 - **Withdrawn (never installed):** v043, v044.
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
@@ -13,8 +13,8 @@ Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-m
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
-| **v084** | 2026-12-30 | [`a60a4d57`](https://github.com/wepayit15/xc_dm/tree/a60a4d57) | Card payments step 1: payment node, MAIN's pay_* API, products, orders, Payments page (off until switched on). |
-| **v083** **(current)** | 2026-12-30 | [`3493b820`](https://github.com/wepayit15/xc_dm/tree/3493b820) | Hide found lines from guessers (switch); strong passwords with a weak-lines list (switch); admin login alerts. |
+| **v084** **(current)** | 2026-12-30 | [`a60a4d57`](https://github.com/wepayit15/xc_dm/tree/a60a4d57) | Card payments step 1: payment node, MAIN's pay_* API, products, orders, Payments page (off until switched on). |
+| **v083** | 2026-12-30 | [`3493b820`](https://github.com/wepayit15/xc_dm/tree/3493b820) | Hide found lines from guessers (switch); strong passwords with a weak-lines list (switch); admin login alerts. |
 | **v082** | 2026-12-29 | [`f988a321`](https://github.com/wepayit15/xc_dm/tree/f988a321) | Reinstall a load balancer from the panel (allow-list lets an installing server in); install waits for the database; MAIN logs in with its own key. |
 | **v081** | 2026-12-29 | [`717ec371`](https://github.com/wepayit15/xc_dm/tree/717ec371) | Resellers check whether an address is blocked and ask the admin to unblock it (Telegram); unblock_request alert. |
 | **v080** | 2026-12-29 | [`25bf1895`](https://github.com/wepayit15/xc_dm/tree/25bf1895) | Live/VOD viewers on the dashboard; alert when catch-up is not recording. |
