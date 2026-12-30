@@ -9,10 +9,11 @@ Click a commit to browse the code at that version, or download it with GitHub's 
 - Full details of each version: [CHANGELOG.md](CHANGELOG.md).
 
 Each version ships as `xc_vm-selfhosted-vNNN.run` (fresh install), `…-hotfix-main/lb.tar.gz` (update a running server),
-`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082, v083, v084 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
+`xc_dm-fresh-install-vNNN.zip` (fresh install bundle, from v042, v052, v053, v054, v055, v056, v057, v060, v061, v062, v063, v064, v065, v066, v067, v068, v069, v070, v071, v072, v073, v074, v075, v076, v077, v078, v079, v080, v081, v082, v083, v084, v085 on) and `xc_vm-selfhosted-vNNN.zip` (build kit).
 
 | Version | Date | Code | Summary |
 |---|---|---|---|
+| **v085** | 2026-12-30 | [`852f3f42`](https://github.com/wepayit15/xc_dm/tree/852f3f42) | Card payments step 2: the node opens the Viva checkout, MAIN verifies every payment with Viva and refunds; Viva keys on the Payments page. |
 | **v084** **(current)** | 2026-12-30 | [`a60a4d57`](https://github.com/wepayit15/xc_dm/tree/a60a4d57) | Card payments step 1: payment node, MAIN's pay_* API, products, orders, Payments page (off until switched on). |
 | **v083** | 2026-12-30 | [`3493b820`](https://github.com/wepayit15/xc_dm/tree/3493b820) | Hide found lines from guessers (switch); strong passwords with a weak-lines list (switch); admin login alerts. |
 | **v082** | 2026-12-29 | [`f988a321`](https://github.com/wepayit15/xc_dm/tree/f988a321) | Reinstall a load balancer from the panel (allow-list lets an installing server in); install waits for the database; MAIN logs in with its own key. |
