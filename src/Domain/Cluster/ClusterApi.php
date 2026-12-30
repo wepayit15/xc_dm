@@ -69,7 +69,7 @@ final class ClusterApi {
 	 * heartbeat on the cluster bus sends MySQL no query of its own (only the
 	 * connection's setup).
 	 */
-	private const WITHOUT_MAIN = ['health', 'heartbeat', 'commands', 'ack', 'events', 'recording_complete', 'queue_enqueue', 'queue_claim', 'queue_update', 'conn_snapshot', 'conn_admit', 'rtmp_auth', 'streams', 'artefact', 'pay_catalogue', 'pay_login', 'pay_order', 'pay_confirm', 'pay_status', 'token_refresh', 'token_rekey', 'enrol_code', 'enrol_code_status'];
+	private const WITHOUT_MAIN = ['health', 'heartbeat', 'commands', 'ack', 'events', 'recording_complete', 'queue_enqueue', 'queue_claim', 'queue_update', 'conn_snapshot', 'conn_admit', 'rtmp_auth', 'streams', 'artefact', 'pay_catalogue', 'pay_login', 'pay_order', 'pay_checkout', 'pay_confirm', 'pay_status', 'token_refresh', 'token_rekey', 'enrol_code', 'enrol_code_status'];
 
 	/**
 	 * Failed credential checks (`rtmp_auth`) a node may ask for in a minute:
@@ -106,6 +106,7 @@ final class ClusterApi {
 		'pay_catalogue' => ['POST', false, ['active']],
 		'pay_login' => ['POST', false, ['active']],
 		'pay_order' => ['POST', false, ['active']],
+		'pay_checkout' => ['POST', false, ['active']],
 		'pay_confirm' => ['POST', false, ['active']],
 		'pay_status' => ['POST', false, ['active']],
 	];
@@ -360,7 +361,7 @@ final class ClusterApi {
 	 * events from their reserve; a batch's lane is known only once its BOX is
 	 * open, and opening it touches no database.
 	 *
-	 * @param 'enrol_complete'|'token_refresh'|'hello'|'heartbeat'|'commands'|'ack'|'events'|'recording_complete'|'queue_enqueue'|'queue_claim'|'queue_update'|'conn_snapshot'|'conn_admit'|'rtmp_auth'|'config'|'streams'|'artefact'|'pay_catalogue'|'pay_login'|'pay_order'|'pay_confirm'|'pay_status' $rOp
+	 * @param 'enrol_complete'|'token_refresh'|'hello'|'heartbeat'|'commands'|'ack'|'events'|'recording_complete'|'queue_enqueue'|'queue_claim'|'queue_update'|'conn_snapshot'|'conn_admit'|'rtmp_auth'|'config'|'streams'|'artefact'|'pay_catalogue'|'pay_login'|'pay_order'|'pay_checkout'|'pay_confirm'|'pay_status' $rOp
 	 * @return array{status: int, headers: array<string, string>, body: string}
 	 */
 	private static function dispatch(ClusterCrypto $rCrypto, string $rOp, array $rReq, array $rSettings, array $rMain, array $rNode, SessionKeys $rKeys, string $rCtx, array $rH, string $rBody): array {
@@ -388,7 +389,7 @@ final class ClusterApi {
 				'config' => self::config($rCrypto, $rNode, $rKeys, $rCtx, $rH, $rPayload, $rSettings, $rMain),
 				'streams' => self::streams($rCrypto, $rNode, $rKeys, $rCtx, $rH, $rPayload),
 				'artefact' => self::artefact($rCrypto, $rNode, $rKeys, $rCtx, $rH, $rPayload, $rSettings),
-				'pay_catalogue', 'pay_login', 'pay_order', 'pay_confirm', 'pay_status' => self::pay($rCrypto, $rOp, $rNode, $rKeys, $rCtx, $rH, $rPayload),
+				'pay_catalogue', 'pay_login', 'pay_order', 'pay_checkout', 'pay_confirm', 'pay_status' => self::pay($rCrypto, $rOp, $rNode, $rKeys, $rCtx, $rH, $rPayload),
 			};
 		};
 		$rLane = ClusterSemaphore::ingestLane($rOp, $rPayload);

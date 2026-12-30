@@ -1347,6 +1347,13 @@ CREATE TABLE IF NOT EXISTS `payment_products` (
   KEY `package_id` (`package_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `payment_config` (
+  `name` varchar(40) NOT NULL,
+  `value` text,
+  `updated_at` int(11) NOT NULL DEFAULT '0',
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `payment_orders` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `order_ref` varchar(32) NOT NULL,

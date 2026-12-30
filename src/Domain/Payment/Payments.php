@@ -19,16 +19,19 @@ use XcVm\Infrastructure\Database\DatabaseAware;
  *   buys more of what they have; the package, bouquets and connections stay
  *   as the line has them.
  * - An order's amount is the product's price when it is opened, never a
- *   number the payment node sends. The checkout is opened by MAIN with the
- *   provider's keys, which only MAIN holds.
+ *   number the payment node sends. The node opens the provider's checkout
+ *   for that amount with its own keys and reports the provider's order
+ *   code (checkoutOpened()); a payment is accepted for that code only.
  * - A paid order is applied once: the provider confirms the payment to
- *   MAIN (PaymentProvider::verify) for this order, its amount and currency;
+ *   MAIN (PaymentProvider::verify, with MAIN's own keys) for this order's
+ *   code and reference, its amount and currency;
  *   then one guarded update moves the order from `paid` to `applying`, so
  *   a payment reported twice or at once from two places extends the line
  *   once. A provider transaction pays one order only (unique `provider_tx`).
  *
- * Order states: new → pending (checkout open) → paid → applied; failed (the
- * provider refused or the target is gone, with a reason in `detail`).
+ * Order states: new → pending (checkout open) → paid → applied → refunded;
+ * failed (the provider refused or the target is gone, with a reason in
+ * `detail`).
  *
  * @package XC_DM_Domain_Payment
  * @license AGPL-3.0 https://www.gnu.org/licenses/agpl-3.0.html
@@ -54,7 +57,10 @@ final class Payments {
 	}
 
 	public static function provider(): PaymentProvider {
-		return self::$rProvider ?? new NoProvider();
+		if (self::$rProvider !== null) {
+			return self::$rProvider;
+		}
+		return (string) (SettingsManager::get('payments_provider') ?: 'viva') === 'viva' ? new VivaProvider() : new NoProvider();
 	}
 
 	/** @return array{enabled: bool, currency: string} */
@@ -339,13 +345,36 @@ final class Payments {
 		if ($rOrder === null) {
 			return ['ok' => false, 'reason' => 'DB'];
 		}
-		$rCheckout = $rProvider->checkout($rOrder, $rDescription);
-		if (empty($rCheckout['ok']) || empty($rCheckout['checkout_url'])) {
-			self::mark($rRef, 'failed', ['detail' => 'checkout: ' . mb_substr((string) ($rCheckout['error'] ?? 'refused'), 0, 200)], $rNow);
-			return ['ok' => false, 'reason' => 'CHECKOUT_FAILED'];
+		// v085: the payment node opens the checkout with its own keys and tells
+		// MAIN the provider's order code (checkoutOpened()); MAIN verifies.
+		self::mark($rRef, 'pending', [], $rNow);
+		return ['ok' => true, 'order_ref' => $rRef, 'amount_cents' => (int) $rOrder['amount_cents'], 'currency' => (string) $rOrder['currency'], 'description' => $rDescription];
+	}
+
+	/**
+	 * The payment node opened the provider's checkout for an order: the
+	 * provider's order code is recorded once, while the order is pending.
+	 * A payment is later accepted only for this code.
+	 *
+	 * @return array{ok: bool, reason?: string}
+	 */
+	public static function checkoutOpened(int $rServerID, string $rRef, string $rProviderRef, ?int $rNow = null): array {
+		$rNow ??= time();
+		$rOrder = self::order($rRef);
+		if ($rOrder === null || (int) $rOrder['server_id'] !== $rServerID) {
+			return ['ok' => false, 'reason' => 'NO_ORDER'];
 		}
-		self::mark($rRef, 'pending', ['provider_ref' => mb_substr((string) ($rCheckout['provider_ref'] ?? ''), 0, 64) ?: null], $rNow);
-		return ['ok' => true, 'order_ref' => $rRef, 'checkout_url' => (string) $rCheckout['checkout_url'], 'amount_cents' => (int) $rOrder['amount_cents'], 'currency' => (string) $rOrder['currency']];
+		if (!preg_match('/^\d{10,20}$/', $rProviderRef)) {
+			return ['ok' => false, 'reason' => 'BAD_REQUEST'];
+		}
+		if ((string) ($rOrder['provider_ref'] ?? '') === $rProviderRef) {
+			return ['ok' => true];
+		}
+		if ($rOrder['status'] !== 'pending' || !empty($rOrder['provider_ref'])) {
+			return ['ok' => false, 'reason' => 'NOT_PENDING'];
+		}
+		self::db()->query("UPDATE `payment_orders` SET `provider_ref` = ?, `updated_at` = ? WHERE `order_ref` = ? AND `status` = 'pending' AND `provider_ref` IS NULL;", $rProviderRef, $rNow, $rRef);
+		return self::db()->num_rows() === 1 ? ['ok' => true] : ['ok' => false, 'reason' => 'BUSY'];
 	}
 
 	/** @param array<string, mixed> $rSet */
@@ -392,6 +421,9 @@ final class Payments {
 			if (!preg_match('/^[A-Za-z0-9_-]{6,64}$/', $rTransaction)) {
 				return ['ok' => false, 'status' => 'pending', 'reason' => 'BAD_TRANSACTION'];
 			}
+			if (empty($rOrder['provider_ref'])) {
+				return ['ok' => false, 'status' => 'pending', 'reason' => 'NO_CHECKOUT'];
+			}
 			$rCheck = self::provider()->verify($rOrder, $rTransaction);
 			if (empty($rCheck['paid'])) {
 				return ['ok' => false, 'status' => 'pending', 'reason' => 'NOT_PAID'];
@@ -399,8 +431,10 @@ final class Payments {
 			$rWhy = null;
 			if ((int) ($rCheck['amount_cents'] ?? -1) !== (int) $rOrder['amount_cents'] || strtoupper((string) ($rCheck['currency'] ?? '')) !== (string) $rOrder['currency']) {
 				$rWhy = 'amount or currency differs from the order';
-			} elseif (!empty($rOrder['provider_ref']) && (string) ($rCheck['provider_ref'] ?? '') !== (string) $rOrder['provider_ref']) {
+			} elseif ((string) ($rCheck['provider_ref'] ?? '') !== (string) $rOrder['provider_ref']) {
 				$rWhy = 'the payment is for another order';
+			} elseif (($rCheck['merchant_trns'] ?? '') !== '' && (string) $rCheck['merchant_trns'] !== $rRef) {
+				$rWhy = 'the payment names another order';
 			}
 			if ($rWhy !== null) {
 				self::mark($rRef, 'failed', ['detail' => 'verify: ' . $rWhy], $rNow, 'pending');
@@ -467,6 +501,53 @@ final class Payments {
 			return ['ok' => false, 'status' => 'applying', 'reason' => 'DB'];
 		}
 		return self::result(self::order($rRef) ?? $rOrder);
+	}
+
+	/**
+	 * Refund a paid order in full through the provider (Payments page), and
+	 * undo what it gave where that is still safe: a renewal whose line still
+	 * has the expiry the order set goes back to the expiry before it; a
+	 * credit pack is taken back while the reseller still holds the credits.
+	 * Returns [ok, what happened or why not].
+	 *
+	 * @return array{0: bool, 1: string}
+	 */
+	public static function refund(string $rRef, int $rAdminID, ?int $rNow = null): array {
+		$rNow ??= time();
+		$rOrder = self::order($rRef);
+		if ($rOrder === null || !in_array($rOrder['status'], ['applied', 'failed'], true) || empty($rOrder['provider_tx'])) {
+			return [false, 'payments_refund_not_paid'];
+		}
+		$rProvider = self::provider();
+		if (!$rProvider instanceof VivaProvider) {
+			return [false, 'payments_refund_no_provider'];
+		}
+		$rWhy = $rProvider->refund($rOrder);
+		if ($rWhy !== null) {
+			self::mark($rRef, (string) $rOrder['status'], ['detail' => 'refund: ' . mb_substr($rWhy, 0, 200)], $rNow);
+			return [false, $rWhy];
+		}
+		$rNote = 'refunded by admin #' . $rAdminID;
+		if ($rOrder['status'] === 'applied' && $rOrder['kind'] === 'renew' && $rOrder['exp_after'] !== null) {
+			self::db()->query('UPDATE `lines` SET `exp_date` = ? WHERE `id` = ? AND `exp_date` = ?;', $rOrder['exp_before'] === null ? $rNow : min((int) $rOrder['exp_before'], (int) $rOrder['exp_after']), (int) $rOrder['line_id'], (int) $rOrder['exp_after']);
+			$rNote .= self::db()->num_rows() === 1 ? '; the renewal was taken back' : '; the line changed since, so its expiry was left as it is';
+			try {
+				LineService::updateLineSignal((int) $rOrder['line_id'], true);
+			} catch (\Throwable) {
+			}
+		} elseif ($rOrder['status'] === 'applied' && $rOrder['kind'] === 'credits') {
+			$rProduct = self::product((int) $rOrder['product_id']);
+			$rCredits = (int) ($rProduct['credits'] ?? 0);
+			self::db()->query('UPDATE `users` SET `credits` = `credits` - ? WHERE `id` = ? AND `credits` >= ?;', $rCredits, (int) $rOrder['reseller_id'], $rCredits);
+			if ($rCredits > 0 && self::db()->num_rows() === 1) {
+				self::db()->query('INSERT INTO `users_credits_logs` (`target_id`, `admin_id`, `amount`, `date`, `reason`) VALUES (?, ?, ?, ?, ?);', (int) $rOrder['reseller_id'], $rAdminID, -$rCredits, $rNow, 'Refund of card payment ' . $rRef);
+				$rNote .= '; the credits were taken back';
+			} else {
+				$rNote .= '; the reseller has spent the credits, so none were taken back';
+			}
+		}
+		self::mark($rRef, 'refunded', ['detail' => mb_substr($rNote, 0, 255)], $rNow);
+		return [true, $rNote];
 	}
 
 	/** What the payment node learns of an order. */

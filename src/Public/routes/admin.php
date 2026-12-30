@@ -451,6 +451,9 @@ $router->api('payments_settings_save', [PaymentAjaxController::class, 'saveSetti
 $router->api('payments_product_save', [PaymentAjaxController::class, 'saveProduct']);
 $router->api('payments_product_delete', [PaymentAjaxController::class, 'deleteProduct']);
 $router->api('payments_node_set', [PaymentAjaxController::class, 'setNode']);
+$router->api('payments_viva_save', [PaymentAjaxController::class, 'saveViva']);
+$router->api('payments_viva_test', [PaymentAjaxController::class, 'testViva']);
+$router->api('payments_refund', [PaymentAjaxController::class, 'refund']);
 
 // Translations (Core\\Localization\\TranslationStore): the editor's keys and save, the upload.
 $router->api('translation_keys', [TranslationAjaxController::class, 'keys']);

@@ -14,7 +14,10 @@ use XcVm\Infrastructure\Database\DatabaseAware;
  *  - pay_login: a line (username, password) or a reseller account checks
  *    in; the answer is what the shop shows (expiry, the renewal or credit
  *    packs it can buy), never a password or another line.
- *  - pay_order: open an order and its checkout (Payments::open).
+ *  - pay_order: open an order (Payments::open): its amount, currency and
+ *    description, for the checkout the node opens with its own keys.
+ *  - pay_checkout: the provider's order code for that checkout
+ *    (Payments::checkoutOpened); a payment is accepted for it only.
  *  - pay_confirm: a payment reported for an order (Payments::confirm).
  *  - pay_status: the state of an order the node opened.
  *
@@ -28,7 +31,7 @@ use XcVm\Infrastructure\Database\DatabaseAware;
 final class PaymentApi {
 	use DatabaseAware;
 
-	public const OPS = ['pay_catalogue', 'pay_login', 'pay_order', 'pay_confirm', 'pay_status'];
+	public const OPS = ['pay_catalogue', 'pay_login', 'pay_order', 'pay_checkout', 'pay_confirm', 'pay_status'];
 
 	public const FAILS_PER_IP = 10;
 	public const FAIL_WINDOW = 900;
@@ -81,6 +84,7 @@ final class PaymentApi {
 			'pay_catalogue' => ['ok' => true] + Payments::catalogue(),
 			'pay_login' => self::login($rServerID, $rP, $rNow),
 			'pay_order' => self::order($rServerID, $rP, $rNow),
+			'pay_checkout' => self::checkout($rServerID, $rP, $rNow),
 			'pay_confirm' => self::confirm($rServerID, $rP, $rNow),
 			'pay_status' => is_string($rP['order_ref'] ?? null) ? Payments::status($rServerID, $rP['order_ref']) : ['ok' => false, 'error' => 'BAD_REQUEST'],
 		};
@@ -128,6 +132,17 @@ final class PaymentApi {
 			return ['ok' => false, 'error' => 'BAD_REQUEST'];
 		}
 		$rOut = Payments::open($rServerID, $rKind, $rProduct, $rTarget, $rIP, $rNow);
+		return $rOut['ok'] ? $rOut : ['ok' => false, 'error' => $rOut['reason'] ?? 'REFUSED'];
+	}
+
+	private static function checkout(int $rServerID, array $rP, int $rNow): array {
+		$rRef = self::str($rP, 'order_ref', 32);
+		$rCode = $rP['provider_ref'] ?? null;
+		$rCode = is_int($rCode) ? (string) $rCode : $rCode;
+		if ($rRef === null || !is_string($rCode) || strlen($rCode) > 20) {
+			return ['ok' => false, 'error' => 'BAD_REQUEST'];
+		}
+		$rOut = Payments::checkoutOpened($rServerID, $rRef, $rCode, $rNow);
 		return $rOut['ok'] ? $rOut : ['ok' => false, 'error' => $rOut['reason'] ?? 'REFUSED'];
 	}
 

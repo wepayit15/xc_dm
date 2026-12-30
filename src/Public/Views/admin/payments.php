@@ -14,7 +14,7 @@ use XcVm\Core\Util\LayoutRenderer;
 use XcVm\Domain\Payment\Payments;
 
 $rCur = $rPaySettings['currency'];
-$rStatusClass = ['applied' => 'success', 'pending' => 'warning', 'paid' => 'info', 'applying' => 'danger', 'failed' => 'danger', 'new' => 'secondary'];
+$rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' => 'warning', 'paid' => 'info', 'applying' => 'danger', 'failed' => 'danger', 'new' => 'secondary'];
 ?>
 
 <div class="row">
@@ -41,7 +41,7 @@ $rStatusClass = ['applied' => 'success', 'pending' => 'warning', 'paid' => 'info
                     <div class="mb-3 small">
                         <?= $language::get('payments_provider'); ?>:
                         <?php if ($rProviderReady): ?>
-                            <span class="text-success">Viva Wallet</span>
+                            <span class="text-success">Viva Wallet (<?= $rViva['viva_env'] === 'live' ? $language::get('payments_viva_live') : $language::get('payments_viva_demo'); ?>)</span>
                         <?php else: ?>
                             <span class="text-warning"><?= $language::get('payments_provider_not_ready'); ?></span>
                         <?php endif; ?>
@@ -55,6 +55,50 @@ $rStatusClass = ['applied' => 'success', 'pending' => 'warning', 'paid' => 'info
                 <div class="d-flex justify-content-between small">
                     <span><?= $language::get('payments_30_days'); ?></span><strong><?= Payments::money($rTotals['month']) . ' ' . $rCur; ?></strong>
                 </div>
+            </div>
+        </div>
+
+        <div class="card mb-6">
+            <div class="card-header">
+                <h5 class="card-title mb-1">Viva Wallet</h5>
+                <p class="mb-0 text-body-secondary"><?= $language::get('payments_viva_intro'); ?></p>
+            </div>
+            <div class="card-body">
+                <form id="pay-viva-form" autocomplete="off">
+                    <div class="mb-3">
+                        <label class="form-label" for="viva_env"><?= $language::get('payments_viva_env'); ?></label>
+                        <select class="form-select" id="viva_env" name="viva_env">
+                            <option value="demo" <?= $rViva['viva_env'] !== 'live' ? 'selected' : ''; ?>><?= $language::get('payments_viva_demo'); ?></option>
+                            <option value="live" <?= $rViva['viva_env'] === 'live' ? 'selected' : ''; ?>><?= $language::get('payments_viva_live'); ?></option>
+                        </select>
+                    </div>
+                    <h6 class="mt-4 mb-1"><?= $language::get('payments_viva_checkout_keys'); ?></h6>
+                    <div class="form-text mb-2"><?= $language::get('payments_viva_checkout_help'); ?></div>
+                    <div class="mb-3">
+                        <label class="form-label" for="viva_client_id"><?= $language::get('payments_viva_client_id'); ?></label>
+                        <input type="text" class="form-control" id="viva_client_id" name="viva_client_id" value="<?= htmlspecialchars((string) $rViva['viva_client_id']); ?>">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="viva_client_secret"><?= $language::get('payments_viva_client_secret'); ?></label>
+                        <input type="password" class="form-control" id="viva_client_secret" name="viva_client_secret" value="" placeholder="<?= $rViva['viva_client_secret'] ? $language::get('payments_viva_secret_set') : ''; ?>" autocomplete="new-password">
+                    </div>
+                    <h6 class="mt-4 mb-1"><?= $language::get('payments_viva_refund_keys'); ?></h6>
+                    <div class="form-text mb-2"><?= $language::get('payments_viva_refund_help'); ?></div>
+                    <div class="mb-3">
+                        <label class="form-label" for="viva_merchant_id"><?= $language::get('payments_viva_merchant_id'); ?></label>
+                        <input type="text" class="form-control" id="viva_merchant_id" name="viva_merchant_id" value="<?= htmlspecialchars((string) $rViva['viva_merchant_id']); ?>">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="viva_api_key"><?= $language::get('payments_viva_api_key'); ?></label>
+                        <input type="password" class="form-control" id="viva_api_key" name="viva_api_key" value="" placeholder="<?= $rViva['viva_api_key'] ? $language::get('payments_viva_secret_set') : ''; ?>" autocomplete="new-password">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="viva_source_code"><?= $language::get('payments_viva_source_code'); ?></label>
+                        <input type="text" class="form-control" id="viva_source_code" name="viva_source_code" value="<?= htmlspecialchars((string) $rViva['viva_source_code']); ?>">
+                    </div>
+                    <button type="submit" class="btn btn-primary"><?= $language::get('save'); ?></button>
+                    <button type="button" class="btn btn-label-secondary" id="pay-viva-test"><?= $language::get('payments_viva_test'); ?></button>
+                </form>
             </div>
         </div>
 
@@ -208,7 +252,7 @@ $rStatusClass = ['applied' => 'success', 'pending' => 'warning', 'paid' => 'info
                                 </td>
                                 <td><?= htmlspecialchars((string) ($rO['product_name'] ?? '')); ?></td>
                                 <td class="text-end text-nowrap"><?= Payments::money((int) $rO['amount_cents']) . ' ' . htmlspecialchars((string) $rO['currency']); ?></td>
-                                <td><span class="badge bg-label-<?= $rStatusClass[$rO['status']] ?? 'secondary'; ?>"><?= htmlspecialchars((string) $rO['status']); ?></span><?php if (!empty($rO['detail'])): ?><br><span class="small text-body-secondary"><?= htmlspecialchars((string) $rO['detail']); ?></span><?php endif; ?></td>
+                                <td><span class="badge bg-label-<?= $rStatusClass[$rO['status']] ?? 'secondary'; ?>"><?= htmlspecialchars((string) $rO['status']); ?></span><?php if (in_array($rO['status'], ['applied', 'failed'], true) && !empty($rO['provider_tx'])): ?> <button class="btn btn-xs btn-label-danger" data-pay-refund="<?= htmlspecialchars((string) $rO['order_ref']); ?>"><?= $language::get('payments_refund'); ?></button><?php endif; ?><?php if (!empty($rO['detail'])): ?><br><span class="small text-body-secondary"><?= htmlspecialchars((string) $rO['detail']); ?></span><?php endif; ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -233,6 +277,10 @@ $rStatusClass = ['applied' => 'success', 'pending' => 'warning', 'paid' => 'info
             'payments_error_currency' => $language::get('payments_error_currency'),
             'payments_error_node' => $language::get('payments_error_node'),
             'payments_error_node_streams' => $language::get('payments_error_node_streams'),
+            'payments_error_viva_field' => $language::get('payments_error_viva_field'),
+            'payments_viva_test_ok' => $language::get('payments_viva_test_ok'),
+            'payments_viva_test_failed' => $language::get('payments_viva_test_failed'),
+            'confirm_refund' => $language::get('payments_confirm_refund'),
         ]); ?>;
 
         function post(action, fd) {
@@ -322,6 +370,37 @@ $rStatusClass = ['applied' => 'success', 'pending' => 'warning', 'paid' => 'info
                 setNode(btn.getAttribute('data-pay-node'), false);
             });
         });
+        document.getElementById('pay-viva-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            post('payments_viva_save', new FormData(this)).then(function(r) {
+                if (r && !r.result && r.field) {
+                    r.error = 'payments_error_viva_field';
+                }
+                done(r);
+            }, done);
+        });
+        document.getElementById('pay-viva-test').addEventListener('click', function() {
+            post('payments_viva_test', new FormData()).then(function(r) {
+                var msg = r && r.result ? texts.payments_viva_test_ok : texts.payments_viva_test_failed + (r && r.detail ? ': ' + r.detail : '');
+                window.alert(msg);
+            }, done);
+        });
+        document.querySelectorAll('[data-pay-refund]').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                if (!window.confirm(texts.confirm_refund)) {
+                    return;
+                }
+                var fd = new FormData();
+                fd.append('order_ref', btn.getAttribute('data-pay-refund'));
+                post('payments_refund', fd).then(function(r) {
+                    window.alert(r && r.detail ? r.detail : texts.error);
+                    if (r && r.result) {
+                        window.location.reload();
+                    }
+                }, done);
+            });
+        });
+
         var add = document.getElementById('pay-node-add');
         if (add) {
             add.addEventListener('click', function() {

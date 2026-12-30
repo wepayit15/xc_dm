@@ -4,9 +4,11 @@ use PHPUnit\Framework\TestCase;
 use XcVm\Core\Auth\Authenticator;
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Domain\Payment\PaymentApi;
+use XcVm\Domain\Payment\PaymentConfig;
 use XcVm\Domain\Payment\PaymentNodes;
 use XcVm\Domain\Payment\PaymentProvider;
 use XcVm\Domain\Payment\Payments;
+use XcVm\Domain\Payment\VivaProvider;
 use XcVm\Infrastructure\Database\DatabaseFactory;
 use XcVm\Tests\Support\InstallSchema;
 
@@ -28,13 +30,14 @@ final class PaymentsTest extends TestCase {
 
 	protected function setUp(): void {
 		$this->rDb = new TestDb();
-		foreach (['payment_products', 'payment_orders', 'users_packages', 'lines', 'users', 'users_groups', 'servers', 'users_credits_logs', 'streams_servers', 'cluster_nodes'] as $rTable) {
+		foreach (['payment_products', 'payment_orders', 'users_packages', 'lines', 'users', 'users_groups', 'servers', 'users_credits_logs', 'streams_servers', 'cluster_nodes', 'payment_config'] as $rTable) {
 			$this->rDb->exec(InstallSchema::table($rTable));
 		}
 		DatabaseFactory::set($this->rDb);
 		SettingsManager::set(['payments_enabled' => 1, 'payments_currency' => 'EUR']);
 		$this->rDir = sys_get_temp_dir() . '/xcdm-pay-' . getmypid() . '-' . bin2hex(random_bytes(4)) . '/';
 		PaymentApi::useDir($this->rDir);
+		PaymentConfig::reset();
 		self::$rPaid = [];
 		self::$rOpened = [];
 		Payments::useProvider(new class implements PaymentProvider {
@@ -65,9 +68,19 @@ final class PaymentsTest extends TestCase {
 
 	protected function tearDown(): void {
 		Payments::useProvider(null);
+		VivaProvider::useTransport(null);
+		PaymentConfig::reset();
 		PaymentApi::useDir(null);
 		DatabaseFactory::reset();
 		exec('rm -rf ' . escapeshellarg($this->rDir));
+	}
+
+	/** Open an order and its checkout, as the node does; returns [ref, provider ref]. */
+	private function opened(string $rKind, int $rProduct, int $rTarget): array {
+		$rRef = Payments::open(5, $rKind, $rProduct, $rTarget, '203.0.113.4', self::NOW)['order_ref'];
+		$rCode = (string) random_int(1000000000000000, 9999999999999999);
+		$this->assertTrue(Payments::checkoutOpened(5, $rRef, $rCode, self::NOW)['ok']);
+		return [$rRef, $rCode];
 	}
 
 	private function products(): void {
@@ -132,13 +145,18 @@ final class PaymentsTest extends TestCase {
 		$this->assertTrue($rOpen['ok']);
 		$this->assertSame(1000, $rOpen['amount_cents']);
 		$this->assertSame('EUR', $rOpen['currency']);
-		$this->assertStringStartsWith('https://pay.example/checkout/XD', $rOpen['checkout_url']);
+		$this->assertSame('Renewal: TSN 1 MONTH', $rOpen['description']);
 		$rRef = $rOpen['order_ref'];
-		$rProviderRef = 'V' . substr($rRef, 2, 8);
+		$rProviderRef = '1234567890123456';
+		// No payment is taken before the node says which checkout it opened.
+		$this->assertSame('NO_CHECKOUT', PaymentApi::handle('pay_confirm', 5, ['order_ref' => $rRef, 'transaction' => 'tx-000001'], self::NOW + 30)['error']);
+		$this->assertSame(['ok' => true], PaymentApi::handle('pay_checkout', 5, ['order_ref' => $rRef, 'provider_ref' => 1234567890123456], self::NOW + 40));
+		$this->assertSame(['ok' => true], PaymentApi::handle('pay_checkout', 5, ['order_ref' => $rRef, 'provider_ref' => '1234567890123456'], self::NOW + 41), 'the same again');
+		$this->assertSame('NOT_PENDING', PaymentApi::handle('pay_checkout', 5, ['order_ref' => $rRef, 'provider_ref' => '9999999999999999'], self::NOW + 42)['error'], 'never another code');
 
 		// Not paid yet: nothing happens.
 		$this->assertSame('NOT_PAID', PaymentApi::handle('pay_confirm', 5, ['order_ref' => $rRef, 'transaction' => 'tx-000001'], self::NOW + 60)['error']);
-		self::$rPaid['tx-000001'] = ['paid' => true, 'provider_ref' => $rProviderRef, 'amount_cents' => 1000, 'currency' => 'EUR'];
+		self::$rPaid['tx-000001'] = ['paid' => true, 'provider_ref' => $rProviderRef, 'merchant_trns' => $rRef, 'amount_cents' => 1000, 'currency' => 'EUR'];
 		$rDone = PaymentApi::handle('pay_confirm', 5, ['order_ref' => $rRef, 'transaction' => 'tx-000001'], self::NOW + 120);
 		$rExpected = (int) strtotime('+1 months', self::NOW + 86400 * 10);
 		$this->assertSame(['ok' => true, 'status' => 'applied', 'kind' => 'renew', 'amount_cents' => 1000, 'currency' => 'EUR', 'exp_date' => $rExpected], $rDone);
@@ -154,18 +172,18 @@ final class PaymentsTest extends TestCase {
 	public function testAnExpiredLineRenewsFromToday(): void {
 		$this->products();
 		$this->rDb->query('UPDATE `lines` SET `exp_date` = ? WHERE `id` = 10', self::NOW - 86400 * 30);
-		$rRef = Payments::open(5, 'renew', 1, 10, '203.0.113.4', self::NOW)['order_ref'];
-		self::$rPaid['tx-000002'] = ['paid' => true, 'provider_ref' => 'V' . substr($rRef, 2, 8), 'amount_cents' => 1000, 'currency' => 'EUR'];
+		[$rRef, $rCode] = $this->opened('renew', 1, 10);
+		self::$rPaid['tx-000002'] = ['paid' => true, 'provider_ref' => $rCode, 'amount_cents' => 1000, 'currency' => 'EUR'];
 		$this->assertSame((int) strtotime('+1 months', self::NOW), Payments::confirm(5, $rRef, 'tx-000002', self::NOW)['exp_date']);
 	}
 
 	public function testAWrongAmountOrAnotherOrdersPaymentIsRefused(): void {
 		$this->products();
-		$rRef = Payments::open(5, 'renew', 1, 10, '203.0.113.4', self::NOW)['order_ref'];
-		self::$rPaid['tx-cheap01'] = ['paid' => true, 'provider_ref' => 'V' . substr($rRef, 2, 8), 'amount_cents' => 100, 'currency' => 'EUR'];
+		[$rRef, $rCode] = $this->opened('renew', 1, 10);
+		self::$rPaid['tx-cheap01'] = ['paid' => true, 'provider_ref' => $rCode, 'amount_cents' => 100, 'currency' => 'EUR'];
 		$this->assertSame(['ok' => false, 'status' => 'failed', 'error' => 'MISMATCH'], PaymentApi::handle('pay_confirm', 5, ['order_ref' => $rRef, 'transaction' => 'tx-cheap01'], self::NOW));
 
-		$rRef2 = Payments::open(5, 'renew', 1, 10, '203.0.113.4', self::NOW)['order_ref'];
+		[$rRef2] = $this->opened('renew', 1, 10);
 		self::$rPaid['tx-other01'] = ['paid' => true, 'provider_ref' => 'Vsomeoneelse', 'amount_cents' => 1000, 'currency' => 'EUR'];
 		$this->assertSame('MISMATCH', PaymentApi::handle('pay_confirm', 5, ['order_ref' => $rRef2, 'transaction' => 'tx-other01'], self::NOW)['error']);
 		$this->rDb->query('SELECT `exp_date` FROM `lines` WHERE `id` = 10');
@@ -174,11 +192,11 @@ final class PaymentsTest extends TestCase {
 
 	public function testOneTransactionPaysOneOrder(): void {
 		$this->products();
-		$rA = Payments::open(5, 'renew', 1, 10, '203.0.113.4', self::NOW)['order_ref'];
-		$rB = Payments::open(5, 'renew', 1, 10, '203.0.113.4', self::NOW)['order_ref'];
-		self::$rPaid['tx-shared1'] = ['paid' => true, 'provider_ref' => 'V' . substr($rA, 2, 8), 'amount_cents' => 1000, 'currency' => 'EUR'];
+		[$rA, $rCodeA] = $this->opened('renew', 1, 10);
+		[$rB, $rCodeB] = $this->opened('renew', 1, 10);
+		self::$rPaid['tx-shared1'] = ['paid' => true, 'provider_ref' => $rCodeA, 'amount_cents' => 1000, 'currency' => 'EUR'];
 		$this->assertTrue(Payments::confirm(5, $rA, 'tx-shared1', self::NOW)['ok']);
-		self::$rPaid['tx-shared1']['provider_ref'] = 'V' . substr($rB, 2, 8);
+		self::$rPaid['tx-shared1']['provider_ref'] = $rCodeB;
 		$this->assertSame('MISMATCH', Payments::confirm(5, $rB, 'tx-shared1', self::NOW)['reason']);
 	}
 
@@ -194,7 +212,8 @@ final class PaymentsTest extends TestCase {
 		$this->products();
 		$rOpen = PaymentApi::handle('pay_order', 5, ['kind' => 'credits', 'product_id' => 2, 'target_id' => 4, 'ip' => '203.0.113.4'], self::NOW);
 		$this->assertSame(4050, $rOpen['amount_cents']);
-		self::$rPaid['tx-credit1'] = ['paid' => true, 'provider_ref' => 'V' . substr($rOpen['order_ref'], 2, 8), 'amount_cents' => 4050, 'currency' => 'EUR'];
+		$this->assertTrue(Payments::checkoutOpened(5, $rOpen['order_ref'], '5555555555555555', self::NOW)['ok']);
+		self::$rPaid['tx-credit1'] = ['paid' => true, 'provider_ref' => '5555555555555555', 'amount_cents' => 4050, 'currency' => 'EUR'];
 		$this->assertTrue(Payments::confirm(5, $rOpen['order_ref'], 'tx-credit1', self::NOW)['ok']);
 		$this->assertTrue(Payments::confirm(5, $rOpen['order_ref'], 'tx-credit1', self::NOW + 5)['ok']);
 		$this->rDb->query('SELECT `credits` FROM `users` WHERE `id` = 4');
@@ -219,5 +238,85 @@ final class PaymentsTest extends TestCase {
 		$this->assertSame(['LB'], array_column(PaymentNodes::candidates(), 'server_name'));
 		$this->assertNull(PaymentNodes::set(6, true));
 		$this->assertSame(['Pay', 'LB'], array_column(PaymentNodes::all(), 'server_name'));
+	}
+
+	/** Viva as MAIN sees it: a fake transport, with the calls it got. */
+	private function viva(array $rTransaction, array &$rCalls, int $rRefundStatus = 200): void {
+		PaymentConfig::save(['viva_env' => 'demo', 'viva_client_id' => 'client.apps.vivapayments.com', 'viva_client_secret' => 'secret-123', 'viva_merchant_id' => '11111111-2222-3333-4444-555555555555', 'viva_api_key' => 'apikey', 'viva_source_code' => '1234']);
+		Payments::useProvider(null);
+		VivaProvider::useTransport(static function (string $rMethod, string $rUrl, array $rHeaders, ?string $rBody) use ($rTransaction, &$rCalls, $rRefundStatus): array {
+			$rCalls[] = $rMethod . ' ' . $rUrl;
+			if (str_ends_with($rUrl, '/connect/token')) {
+				return [200, json_encode(['access_token' => 'tok', 'expires_in' => 3600])];
+			}
+			if ($rMethod === 'GET') {
+				return [200, json_encode($rTransaction)];
+			}
+			return [$rRefundStatus, json_encode(['ErrorCode' => $rRefundStatus === 200 ? 0 : 403, 'StatusId' => 'F', 'ErrorText' => 'refused'])];
+		});
+	}
+
+	public function testVivaConfirmsThePaymentToMainItself(): void {
+		$this->products();
+		[$rRef, $rCode] = $this->opened('renew', 1, 10);
+		$rCalls = [];
+		$rTx = '252b950e-27f2-4300-ada1-4dedd7c17904';
+		$this->viva(['statusId' => 'F', 'amount' => 10.00, 'orderCode' => (int) $rCode, 'currencyCode' => '978', 'merchantTrns' => $rRef], $rCalls);
+		$rOut = Payments::confirm(5, $rRef, $rTx, self::NOW + 60);
+		$this->assertTrue($rOut['ok']);
+		$this->assertSame(['POST https://demo-accounts.vivapayments.com/connect/token', 'GET https://demo-api.vivapayments.com/checkout/v2/transactions/' . $rTx], $rCalls);
+
+		// Refunded: the renewal is taken back, as the line still has the expiry the order set.
+		$rCalls = [];
+		$this->viva([], $rCalls);
+		[$rOk, $rNote] = Payments::refund($rRef, 1, self::NOW + 120);
+		$this->assertTrue($rOk, $rNote);
+		$this->assertStringContainsString('taken back', $rNote);
+		$this->assertSame(['DELETE https://demo.vivapayments.com/api/transactions/' . $rTx . '/?amount=1000&sourceCode=1234'], $rCalls);
+		$this->rDb->query('SELECT `exp_date` FROM `lines` WHERE `id` = 10');
+		$this->assertSame(self::NOW + 86400 * 10, (int) $this->rDb->get_row()['exp_date']);
+		$this->assertSame('refunded', Payments::order($rRef)['status']);
+		$this->assertSame([false, 'payments_refund_not_paid'], Payments::refund($rRef, 1, self::NOW + 130), 'once only');
+	}
+
+	public function testVivaSayingNotFinishedOrAnotherOrderIsNoPayment(): void {
+		$this->products();
+		[$rRef, $rCode] = $this->opened('renew', 1, 10);
+		$rTx = '252b950e-27f2-4300-ada1-4dedd7c17904';
+		$rCalls = [];
+		$this->viva(['statusId' => 'E', 'amount' => 10.00, 'orderCode' => (int) $rCode, 'currencyCode' => '978'], $rCalls);
+		$this->assertSame('NOT_PAID', Payments::confirm(5, $rRef, $rTx, self::NOW)['reason']);
+		$this->viva(['statusId' => 'F', 'amount' => 10.00, 'orderCode' => (int) $rCode, 'currencyCode' => '826'], $rCalls);
+		$this->assertSame('MISMATCH', Payments::confirm(5, $rRef, $rTx, self::NOW)['reason'], 'pounds, not euros');
+		[$rRef2, $rCode2] = $this->opened('renew', 1, 10);
+		$this->viva(['statusId' => 'F', 'amount' => 10.00, 'orderCode' => (int) $rCode2, 'currencyCode' => '978', 'merchantTrns' => 'XD00000000000000000000'], $rCalls);
+		$this->assertSame('MISMATCH', Payments::confirm(5, $rRef2, $rTx, self::NOW)['reason'], 'names another order');
+		$this->assertSame(['ok' => false, 'status' => 'pending', 'reason' => 'NOT_PAID'], Payments::confirm(5, $this->opened('renew', 1, 10)[0], 'not-a-guid', self::NOW));
+	}
+
+	public function testARefusedRefundChangesNothing(): void {
+		$this->products();
+		[$rRef, $rCode] = $this->opened('renew', 1, 10);
+		$rCalls = [];
+		$this->viva(['statusId' => 'F', 'amount' => 10.00, 'orderCode' => (int) $rCode, 'currencyCode' => '978'], $rCalls);
+		$this->assertTrue(Payments::confirm(5, $rRef, '252b950e-27f2-4300-ada1-4dedd7c17904', self::NOW)['ok']);
+		$this->viva([], $rCalls, 403);
+		[$rOk] = Payments::refund($rRef, 1, self::NOW + 10);
+		$this->assertFalse($rOk);
+		$this->assertSame('applied', Payments::order($rRef)['status']);
+		$this->rDb->query('SELECT `exp_date` FROM `lines` WHERE `id` = 10');
+		$this->assertSame((int) strtotime('+1 months', self::NOW + 86400 * 10), (int) $this->rDb->get_row()['exp_date']);
+	}
+
+	public function testSecretsAreNeverShownBack(): void {
+		$this->assertNull(PaymentConfig::save(['viva_client_id' => 'client.apps.vivapayments.com', 'viva_client_secret' => 'secret-123', 'viva_api_key' => 'k3y-value']));
+		$this->assertNull(PaymentConfig::save(['viva_client_secret' => '', 'viva_api_key' => '']), 'empty keeps them');
+		$rPage = PaymentConfig::forPage();
+		$this->assertTrue($rPage['viva_client_secret']);
+		$this->assertTrue($rPage['viva_api_key']);
+		$this->assertSame('client.apps.vivapayments.com', $rPage['viva_client_id']);
+		$this->assertSame('secret-123', PaymentConfig::get('viva_client_secret'));
+		$this->assertSame('viva_merchant_id', PaymentConfig::save(['viva_merchant_id' => 'not a guid']));
+		$this->assertSame('demo', PaymentConfig::get('viva_env'));
 	}
 }

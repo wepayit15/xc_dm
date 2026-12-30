@@ -347,7 +347,7 @@ final class ClusterPoolTest extends TestCase {
 			$this->assertContains($rOp, array_merge(ClusterPool::CTL_OPS, ClusterPool::INGEST_OPS), $rOp . ' needs a lane');
 		}
 		$this->assertSame([], array_intersect(ClusterPool::CTL_OPS, ClusterPool::INGEST_OPS));
-		$this->assertCount(30, array_merge(ClusterPool::CTL_OPS, ClusterPool::INGEST_OPS), "the plan's 24 ops, rtmp_auth and the five pay_* ops");
+		$this->assertCount(31, array_merge(ClusterPool::CTL_OPS, ClusterPool::INGEST_OPS), "the plan's 24 ops, rtmp_auth and the six pay_* ops");
 		$this->assertSame('cluster_ctl', ClusterPool::poolFor('commands'), 'the long-poll');
 		$this->assertSame('cluster_ctl', ClusterPool::poolFor('heartbeat'));
 		$this->assertSame('cluster_ingest', ClusterPool::poolFor('events'));

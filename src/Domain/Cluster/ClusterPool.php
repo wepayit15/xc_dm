@@ -62,7 +62,7 @@ final class ClusterPool {
 		'health', 'challenge', 'enrol_complete', 'enrol_code', 'enrol_code_status', 'token_refresh',
 		'token_rekey', 'hello', 'heartbeat', 'conn_admit', 'rtmp_auth', 'commands', 'ack',
 		// XC_DM v084: a payment node's shop (PaymentApi).
-		'pay_catalogue', 'pay_login', 'pay_order', 'pay_confirm', 'pay_status',
+		'pay_catalogue', 'pay_login', 'pay_order', 'pay_checkout', 'pay_confirm', 'pay_status',
 	];
 
 	/**

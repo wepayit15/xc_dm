@@ -3,6 +3,7 @@
 namespace XcVm\Public\Controllers\Admin;
 
 use XcVm\Domain\Line\PackageService;
+use XcVm\Domain\Payment\PaymentConfig;
 use XcVm\Domain\Payment\PaymentNodes;
 use XcVm\Domain\Payment\Payments;
 
@@ -31,6 +32,7 @@ class PaymentController extends BaseAdminController {
 			'rNodes' => PaymentNodes::all(),
 			'rCandidates' => PaymentNodes::candidates(),
 			'rProviderReady' => Payments::provider()->ready(),
+			'rViva' => PaymentConfig::forPage(),
 		]);
 	}
 }
