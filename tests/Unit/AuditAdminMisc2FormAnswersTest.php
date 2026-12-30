@@ -38,7 +38,7 @@ final class AuditAdminMisc2FormAnswersTest extends TestCase {
 		$rTexts = json_decode((string) eval('return ' . $rMap[1] . ';'), true);
 		// XC_DM v087: the device forms also say an app username is taken.
 		if ($rForm !== 'line') {
-			$this->assertSame('That app username is already used by another line. Pick another or leave it empty.', $rTexts[STATUS_EXISTS_USERNAME] ?? null);
+			$this->assertSame('That username is already used by another line. Pick another or leave it empty.', $rTexts[STATUS_EXISTS_USERNAME] ?? null);
 			unset($rTexts[STATUS_EXISTS_USERNAME]);
 		}
 		// XC_DM v086: the line form also says what a refused card price needs (v090: the device forms too).

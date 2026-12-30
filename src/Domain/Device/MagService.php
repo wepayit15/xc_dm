@@ -270,6 +270,13 @@ class MagService {
 				return ['status' => STATUS_INVALID_PASSWORD, 'data' => $rData];
 			}
 
+			// XC_DM v091: the line username may be chosen when the device is made (or
+			// changed on an edit): one that another line has is refused. A device saved
+			// again with the username it has is not checked.
+			if ((string) $rUserArray['username'] !== (string) ($rUser['username'] ?? '') && QueryHelper::checkExists('lines', 'username', (string) $rUserArray['username'], 'id', $rUser['id'] ?? null)) {
+				return ['status' => STATUS_EXISTS_USERNAME, 'data' => $rData];
+			}
+
 			if (strlen($rData['isp_clear']) == 0) {
 				$rUserArray['isp_desc'] = '';
 				$rUserArray['as_number'] = null;
@@ -393,6 +400,10 @@ class MagService {
 						[$rBad, $rAppUser, $rAppPass] = PairedLine::credentials($rData);
 						if ($rBad !== null) {
 							return ['status' => $rBad, 'data' => $rData];
+						}
+						// The app line and the device's line cannot share a username (v091).
+						if ($rAppUser === (string) $rUserArray['username']) {
+							return ['status' => STATUS_EXISTS_USERNAME, 'data' => $rData];
 						}
 						$rAppLineID = PairedLine::create($rUserArray, $rAppUser, $rAppPass);
 						if ($rAppLineID === null) {

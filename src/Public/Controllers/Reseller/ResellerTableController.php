@@ -180,8 +180,8 @@ class ResellerTableController extends BaseResellerController {
 		$rWhere[] = ActiveCodeService::LISTED_LINES;
 		$rWhere[] = '`lines`.`member_id` IN (' . implode(',', $rUserInfo['reports']) . ')';
 		if ((string) RequestManager::get('search')['value'] !== '') {
-			array_push($rWhereV, ...array_fill(0, 6, '%' . RequestManager::get('search')['value'] . '%'));
-			$rWhere[] = '(`lines`.`username` LIKE ? OR `lines`.`password` LIKE ? OR `users`.`username` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`max_connections` LIKE ? OR `lines`.`reseller_notes` LIKE ?)';
+			array_push($rWhereV, ...array_fill(0, 8, '%' . RequestManager::get('search')['value'] . '%'));
+			$rWhere[] = '(`lines`.`username` LIKE ? OR `lines`.`password` LIKE ? OR `users`.`username` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`max_connections` LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`contact` LIKE ? OR `lines`.`telegram` LIKE ?)';
 		}
 		if ((string) RequestManager::get('filter') !== '') {
 			if (RequestManager::get('filter') == 1) {
@@ -384,8 +384,8 @@ class ResellerTableController extends BaseResellerController {
 		$rWhere = $rWhereV = [];
 		$rWhere[] = '`lines`.`member_id` IN (' . implode(',', $rUserInfo['reports']) . ')';
 		if ((string) RequestManager::get('search')['value'] !== '') {
-			array_push($rWhereV, ...array_fill(0, 6, '%' . RequestManager::get('search')['value'] . '%'));
-			$rWhere[] = '(`lines`.`username` LIKE ? OR `mag_devices`.`mac` LIKE ? OR `mag_devices`.`stb_type` LIKE ? OR `users`.`username` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ?)';
+			array_push($rWhereV, ...array_fill(0, 8, '%' . RequestManager::get('search')['value'] . '%'));
+			$rWhere[] = '(`lines`.`username` LIKE ? OR `mag_devices`.`mac` LIKE ? OR `mag_devices`.`stb_type` LIKE ? OR `users`.`username` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`contact` LIKE ? OR `lines`.`telegram` LIKE ?)';
 		}
 		if ((string) RequestManager::get('filter') !== '') {
 			if (RequestManager::get('filter') == 1) {
@@ -515,8 +515,8 @@ class ResellerTableController extends BaseResellerController {
 		$rWhere = $rWhereV = [];
 		$rWhere[] = '`lines`.`member_id` IN (' . implode(',', $rUserInfo['reports']) . ')';
 		if ((string) RequestManager::get('search')['value'] !== '') {
-			array_push($rWhereV, ...array_fill(0, 6, '%' . RequestManager::get('search')['value'] . '%'));
-			$rWhere[] = '(`lines`.`username` LIKE ? OR `enigma2_devices`.`mac` LIKE ? OR `enigma2_devices`.`public_ip` LIKE ? OR `users`.`username` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ?)';
+			array_push($rWhereV, ...array_fill(0, 8, '%' . RequestManager::get('search')['value'] . '%'));
+			$rWhere[] = '(`lines`.`username` LIKE ? OR `enigma2_devices`.`mac` LIKE ? OR `enigma2_devices`.`public_ip` LIKE ? OR `users`.`username` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`contact` LIKE ? OR `lines`.`telegram` LIKE ?)';
 		}
 		if ((string) RequestManager::get('filter') !== '') {
 			if (RequestManager::get('filter') == 1) {

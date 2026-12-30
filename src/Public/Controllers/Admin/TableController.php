@@ -432,10 +432,10 @@ class TableController extends BaseAdminController {
 		$rWhere[] = "(`is_mag` + `is_e2`) = 0";
 		$rWhere[] = ActiveCodeService::LISTED_LINES;
 		if ((string) (RequestManager::get("search")["value"] ?? '') !== '') {
-			foreach (range(1, 6) as $rInt) {
+			foreach (range(1, 8) as $rInt) {
 				$rWhereV[] = "%" . RequestManager::get("search")["value"] . "%";
 			}
-			$rWhere[] = "(`lines`.`username` LIKE ? OR `lines`.`password` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`max_connections` LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`admin_notes` LIKE ?)";
+			$rWhere[] = "(`lines`.`username` LIKE ? OR `lines`.`password` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`max_connections` LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`admin_notes` LIKE ? OR `lines`.`contact` LIKE ? OR `lines`.`telegram` LIKE ?)";
 		}
 		if ((string) (RequestManager::get("filter") ?? '') !== '') {
 			if (RequestManager::get("filter") == 1) {
@@ -617,10 +617,10 @@ class TableController extends BaseAdminController {
 		$rOrderRow = ((string) $rOrderColumn !== '') ? (int) $rOrderColumn : 0;
 		$rWhere = $rWhereV = [];
 		if ((string) (RequestManager::get("search")["value"] ?? '') !== '') {
-			foreach (range(1, 6) as $rInt) {
+			foreach (range(1, 8) as $rInt) {
 				$rWhereV[] = "%" . RequestManager::get("search")["value"] . "%";
 			}
-			$rWhere[] = "(`lines`.`username` LIKE ? OR `mag_devices`.`mac` LIKE ? OR `mag_devices`.`stb_type` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`admin_notes` LIKE ?)";
+			$rWhere[] = "(`lines`.`username` LIKE ? OR `mag_devices`.`mac` LIKE ? OR `mag_devices`.`stb_type` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`admin_notes` LIKE ? OR `lines`.`contact` LIKE ? OR `lines`.`telegram` LIKE ?)";
 		}
 		if ((string) (RequestManager::get("filter") ?? '') !== '') {
 			if (RequestManager::get("filter") == 1) {
@@ -782,10 +782,10 @@ class TableController extends BaseAdminController {
 		$rOrderRow = ((string) $rOrderColumn !== '') ? (int) $rOrderColumn : 0;
 		$rWhere = $rWhereV = [];
 		if ((string) (RequestManager::get("search")["value"] ?? '') !== '') {
-			foreach (range(1, 6) as $rInt) {
+			foreach (range(1, 8) as $rInt) {
 				$rWhereV[] = "%" . RequestManager::get("search")["value"] . "%";
 			}
-			$rWhere[] = "(`lines`.`username` LIKE ? OR `enigma2_devices`.`mac` LIKE ? OR `enigma2_devices`.`public_ip` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`admin_notes` LIKE ?)";
+			$rWhere[] = "(`lines`.`username` LIKE ? OR `enigma2_devices`.`mac` LIKE ? OR `enigma2_devices`.`public_ip` LIKE ? OR FROM_UNIXTIME(`exp_date`) LIKE ? OR `lines`.`reseller_notes` LIKE ? OR `lines`.`admin_notes` LIKE ? OR `lines`.`contact` LIKE ? OR `lines`.`telegram` LIKE ?)";
 		}
 		if ((string) (RequestManager::get("filter") ?? '') !== '') {
 			if (RequestManager::get("filter") == 1) {

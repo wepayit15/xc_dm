@@ -186,4 +186,34 @@ final class AuditFormRulesDeviceCredentialsTest extends TestCase {
 		$this->assertSame(STATUS_SUCCESS, $rAnswer);
 		$this->assertSame(['username' => 'View.er-1_a', 'password' => 'Ab.c-d_9!'], array_slice($this->line($rKind, 9), 0, 2));
 	}
+
+	/** XC_DM v091: the line username and password may be chosen when a device is made. */
+	#[DataProvider('kinds')]
+	public function testANewDeviceKeepsTheUsernameAndPasswordChosenForIt(string $rKind): void {
+		$rAnswer = $this->save($rKind, ['username' => 'box-joe-zebbug', 'password' => 'Box7pay9Joe']);
+
+		$this->assertSame(STATUS_SUCCESS, $rAnswer);
+		$this->rDb->query('SELECT COUNT(*) FROM `lines` WHERE `username` = ? AND `password` = ?', 'box-joe-zebbug', 'Box7pay9Joe');
+		$this->assertSame(1, (int) $this->rDb->get_col(), 'the device line has them');
+	}
+
+	/** XC_DM v091: a username another line has is refused, and nothing is added. */
+	#[DataProvider('kinds')]
+	public function testANewDeviceIsRefusedAUsernameAnotherLineHas(string $rKind): void {
+		$rAnswer = $this->save($rKind, ['username' => 'plainname', 'password' => 'Other7pass9']);
+
+		$this->assertSame(STATUS_EXISTS_USERNAME, $rAnswer);
+		$this->assertSame(4, $this->rows('lines'), 'the four lines there were');
+		$this->assertSame(2, $this->rows(self::KINDS[$rKind][1]), 'the two devices there were');
+	}
+
+	/** XC_DM v091: an edit cannot move a device onto a username another line has. */
+	#[DataProvider('kinds')]
+	public function testAnEditIsRefusedAUsernameAnotherLineHas(string $rKind): void {
+		$this->rDb->exec("INSERT INTO `lines` (`id`, `member_id`, `username`, `password`, `enabled`, `admin_enabled`, `bouquet`, `allowed_outputs`, `is_mag`, `is_e2`, `created_at`) VALUES (30, 1, 'takenname', 'takenpass', 1, 1, '[]', '[1,2]', 0, 0, 1700000000)");
+		$rAnswer = $this->save($rKind, ['edit' => (string) self::PLAIN, 'username' => 'takenname', 'password' => 'plainpass']);
+
+		$this->assertSame(STATUS_EXISTS_USERNAME, $rAnswer);
+		$this->assertSame('plainname', $this->line($rKind, self::PLAIN)['username']);
+	}
 }

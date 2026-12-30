@@ -213,11 +213,13 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
         </div>
 
         <div class="card mb-6">
-            <div class="card-header">
+            <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
                 <h5 class="card-title mb-0"><?= $language::get('payments_orders'); ?></h5>
+                <?php // XC_DM v091: find an order by line or reseller, order number, Viva transaction or status. ?>
+                <input type="search" class="form-control form-control-sm" id="orders-search" style="max-width: 18rem;" autocomplete="off" placeholder="<?= htmlspecialchars($language::get('payments_orders_search'), ENT_QUOTES); ?>">
             </div>
             <div class="table-responsive">
-                <table class="table table-sm">
+                <table class="table table-sm" id="orders-table">
                     <thead>
                         <tr>
                             <th><?= $language::get('date'); ?></th>
@@ -257,6 +259,21 @@ $rStatusClass = ['refunded' => 'secondary', 'applied' => 'success', 'pending' =>
 </div>
 
 <?php LayoutRenderer::renderFooter('admin'); ?>
+<script>
+    // XC_DM v091: the orders table filters as you type (the list holds the newest orders).
+    (function () {
+        var box = document.getElementById('orders-search');
+        var table = document.getElementById('orders-table');
+        if (!box || !table) { return; }
+        box.addEventListener('input', function () {
+            var q = box.value.trim().toLowerCase();
+            Array.prototype.forEach.call(table.tBodies[0].rows, function (row) {
+                if (row.cells.length < 2) { return; }
+                row.style.display = (q === '' || row.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
+    })();
+</script>
 <script>
     (function() {
         var texts = <?= json_encode([

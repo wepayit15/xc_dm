@@ -239,16 +239,15 @@ class ResellerAPI {
 	 * @return array|null A status payload to return, or null when applied.
 	 */
 	private static function deviceCredentials(array &$rUserArray, array $rData): ?array {
-		if (!isset($rUserArray['id'])) {
-			return null;
-		}
+		// XC_DM v091: also when the device is made (no id yet): the generated
+		// username and password are replaced by chosen ones, with the same rules.
 		$rUser = trim((string) ($rData['username'] ?? ''));
 		$rPass = trim((string) ($rData['password'] ?? ''));
 		if (!empty(self::$rPermissions['allow_change_username']) && $rUser !== '' && $rUser !== (string) $rUserArray['username']) {
 			if (strlen($rUser) < (int) self::$rPermissions['minimum_username_length'] || !LineService::credentialAllowed($rUser, (string) $rUserArray['username'])) {
 				return ['status' => STATUS_INVALID_USERNAME, 'data' => $rData];
 			}
-			if (QueryHelper::checkExists('lines', 'username', $rUser, 'id', $rUserArray['id'])) {
+			if (QueryHelper::checkExists('lines', 'username', $rUser, 'id', $rUserArray['id'] ?? null)) {
 				return ['status' => STATUS_EXISTS_USERNAME, 'data' => $rData];
 			}
 			$rUserArray['username'] = $rUser;
@@ -539,6 +538,9 @@ class ResellerAPI {
 						$rAppCredentials = PairedLine::credentials($rData, (int) self::$rPermissions['minimum_username_length'], (int) self::$rPermissions['minimum_password_length']);
 						if ($rAppCredentials[0] !== null) {
 							return ['status' => $rAppCredentials[0], 'data' => $rData];
+						}
+						if ($rAppCredentials[1] === (string) $rUserArray['username']) {
+							return ['status' => STATUS_EXISTS_USERNAME, 'data' => $rData];
 						}
 					}
 
@@ -909,6 +911,9 @@ class ResellerAPI {
 						$rAppCredentials = PairedLine::credentials($rData, (int) self::$rPermissions['minimum_username_length'], (int) self::$rPermissions['minimum_password_length']);
 						if ($rAppCredentials[0] !== null) {
 							return ['status' => $rAppCredentials[0], 'data' => $rData];
+						}
+						if ($rAppCredentials[1] === (string) $rUserArray['username']) {
+							return ['status' => STATUS_EXISTS_USERNAME, 'data' => $rData];
 						}
 					}
 

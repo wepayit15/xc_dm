@@ -103,6 +103,19 @@ if ($rIsEdit && !empty($rUser['custom_data'])) {
                         </div>
                     </div>
 
+                    <?php if (!$rIsEdit): // XC_DM v091: the device's line username and password may be chosen when it is made; empty ones are generated. ?>
+                    <div class="row mb-6">
+                        <div class="col-md-6">
+                            <label class="form-label" for="username"><?= $language::get('line_username'); ?> <i title="<?= htmlspecialchars($language::get('device_credentials_help'), ENT_QUOTES); ?>" class="icon-base ti tabler-help-circle text-secondary"></i></label>
+                            <input type="text" class="form-control" id="username" name="username" maxlength="255" autocomplete="off" placeholder="<?= htmlspecialchars($language::get('device_credentials_generated'), ENT_QUOTES); ?>" value="">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="password"><?= $language::get('line_password'); ?></label>
+                            <input type="text" class="form-control" id="password" name="password" maxlength="255" autocomplete="off" placeholder="<?= htmlspecialchars($language::get('device_credentials_generated'), ENT_QUOTES); ?>" value="">
+                        </div>
+                    </div>
+                    <?php endif; ?>
+
                     <?php $rAppLineHidden = $rPairId > 0; require __DIR__ . '/partials/app_line.php'; ?>
 
                     <div id="linked_info">

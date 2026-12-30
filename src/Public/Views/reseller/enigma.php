@@ -134,6 +134,23 @@ $rStatusMessages = [
                             <input type="text" class="form-control" id="mac" name="mac" value="<?= isset($rDevice) ? htmlspecialchars((string) $rDevice['mac'], ENT_QUOTES) : ''; ?>">
                         </div>
 
+                        <?php if (!$rIsEdit && (!empty($rPermissions['allow_change_username']) || !empty($rPermissions['allow_change_password']))): // XC_DM v091: chosen when the device is made; empty ones are generated. ?>
+                        <div class="row mb-6">
+                            <?php if (!empty($rPermissions['allow_change_username'])): ?>
+                            <div class="col-md-6">
+                                <label class="form-label" for="username"><?= $language::get('line_username'); ?> <i title="<?= htmlspecialchars($language::get('device_credentials_help'), ENT_QUOTES); ?>" class="icon-base ti tabler-help-circle text-secondary"></i></label>
+                                <input type="text" class="form-control" id="username" name="username" maxlength="255" autocomplete="off" placeholder="<?= htmlspecialchars($language::get('device_credentials_generated'), ENT_QUOTES); ?>" value="">
+                            </div>
+                            <?php endif; ?>
+                            <?php if (!empty($rPermissions['allow_change_password'])): ?>
+                            <div class="col-md-6">
+                                <label class="form-label" for="password"><?= $language::get('line_password'); ?></label>
+                                <input type="text" class="form-control" id="password" name="password" maxlength="255" autocomplete="off" placeholder="<?= htmlspecialchars($language::get('device_credentials_generated'), ENT_QUOTES); ?>" value="">
+                            </div>
+                            <?php endif; ?>
+                        </div>
+                        <?php endif; ?>
+
                         <?php $rAppLineHidden = $rIsTrial || ($rIsEdit && !empty($rLine['pair_id'])) || ($rIsEdit && !empty($rLine['is_trial'])); require __DIR__ . '/../admin/partials/app_line.php'; ?>
 
                         <?php // A new trial is held by the reseller that makes it: there is no owner to pick.
