@@ -15,6 +15,17 @@ Versions are listed newest first.
 
 ---
 
+## v092 (2026-12-31)
+
+- **Ubuntu 26.04 support, alongside 24.04** (MAIN installer and load balancers). Nothing changes on 24.04: same binaries, same package lists, same steps.
+  - The bundled PHP 8.3.37 is built a second time on 26.04 (`binaries_ubuntu_26.tar.gz`): the 24.04 build links ICU 74, `libxml2.so.2` and `libzip.so.4`, which 26.04 replaced (ICU 78, `libxml2.so.16`, `libzip.so.5`), and does not start there. Same version, same configure and extensions (igbinary, redis, ssh2, opcache); same `php -m` as the 24.04 build. nginx 1.24.0, nginx_rtmp, KeyDB and the three ffmpeg builds run on 26.04 unchanged and are shared. Built with `build_binaries_ubuntu26.sh` (a 26.04 chroot from Ubuntu's archive; `build_php83.sh` inside it).
+  - `runtime_packages_26.txt`: the 26.04 apt runtime list (from what the bundled binaries load there). The 24.04 package list is used as is on 26.04, where every package has the same name.
+  - Installer: accepts Ubuntu 24.04 and 26.04 and picks the binaries and runtime list by release (`OS_BUNDLES`); anything else still needs `--force` (24.04 binaries).
+  - Load balancers: `LbInstallFlow::legacyBundle()` picks the archive and runtime list by the node's release; `installLegacyLb` accepts 24.04 and 26.04 and says so when MAIN lacks the 26.04 files; `getPackages('ubuntu', '26.x')` gives the 24.04 list.
+  - sudo-rs (26.04's default sudo) refuses `Defaults:xc_vm !requiretty`: the serve-only node grant drops that line there before `visudo -cf` (classic sudo unchanged).
+  - Checked on 26.04: MariaDB 11.8 starts with the installer's server config (deprecation notices only: `innodb_flush_method`, `innodb_file_per_table`, `innodb_buffer_pool_instances`); `database.sql` and all 121 migrations load; the full PHPUnit suite run with the 26.04 PHP against MariaDB 11.8 shows no 26.04-only failure; PHP-FPM starts as `xc_vm`; the installer compiles under Python 3.14; `sudo -u xc_vm`, `sudo -n` and `visudo` work with sudo-rs.
+- Tests: `LegacyLbOsBundleTest` (24.04 and 26.04 bundles, nothing for other systems, 26.04 package list).
+
 ## v091 (2026-12-30)
 
 - **The line username and password of a MAG or Enigma2 device may be chosen when it is made.** Admin Add MAG and Add Enigma2 forms: optional Username and Password (empty: generated, as before). Reseller forms: the same, for a reseller allowed to change a line's username or password (`allow_change_username`, `allow_change_password`), with the reseller's minimum lengths. They still do not play in apps (the app line does); a customer can use them to pay.

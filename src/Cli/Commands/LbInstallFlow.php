@@ -46,13 +46,33 @@ class LbInstallFlow {
 		return $rLists[$rKey] ?? $rLists['debian'];
 	}
 
+	/**
+	 * XC_DM v092: the self-hosted build's bundled PHP/nginx archive and the apt
+	 * runtime list it needs, for a node's system: Ubuntu 24.04 and 26.04 each
+	 * have their own (26.04 has newer ICU, libxml2 and libzip, which the 24.04
+	 * PHP cannot load). Null for any other system.
+	 *
+	 * @return array{binaries: string, runtime: string}|null
+	 */
+	public static function legacyBundle(string $rDistID, string $rVersion): ?array {
+		if (strtolower(trim($rDistID)) !== 'ubuntu') {
+			return null;
+		}
+		return match (explode('.', trim($rVersion))[0]) {
+			'24' => ['binaries' => 'binaries_ubuntu_24.tar.gz', 'runtime' => 'runtime_packages.txt'],
+			'26' => ['binaries' => 'binaries_ubuntu_26.tar.gz', 'runtime' => 'runtime_packages_26.txt'],
+			default => null,
+		};
+	}
+
 	// Mirrors the MAIN installer's _PACKAGE_KEY_MAP: (dist_id, major_version) -> package list key.
 	private static function resolvePackageKey(string $rDistID, string $rMajor): string {
 		if (in_array($rDistID, ['rocky', 'almalinux', 'rhel', 'centos', 'redhat', 'fedora'], true)) {
 			return 'redhat';
 		}
 		$rMap = [
-			'ubuntu' => ['18' => 'ubuntu20', '20' => 'ubuntu20', '22' => 'ubuntu22', '24' => 'ubuntu24'],
+			// 26.04 has every package of the 24.04 list under the same name (XC_DM v092).
+			'ubuntu' => ['18' => 'ubuntu20', '20' => 'ubuntu20', '22' => 'ubuntu22', '24' => 'ubuntu24', '26' => 'ubuntu24'],
 			'debian' => ['12' => 'debian', '13' => 'debian13', 'ipset'],
 		];
 		return $rMap[$rDistID][$rMajor] ?? 'debian';
@@ -154,6 +174,9 @@ class LbInstallFlow {
 		$rContent = "Defaults:xc_vm !requiretty\nxc_vm ALL=(root) NOPASSWD: " . self::NODE_ROOT_HELPER . "\n";
 		$rCmd = 't=$(sudo mktemp /tmp/xcvm-sudoers.XXXXXXXXXX) && printf %s ' . escapeshellarg($rContent) . ' | sudo tee "$t" > /dev/null'
 			. ' && sudo chown root:root "$t" && sudo chmod 0440 "$t"'
+			// Ubuntu 26.04's sudo-rs refuses the requiretty setting (it never requires
+			// a tty), so the line is dropped there before the check (XC_DM v092).
+			. ' && { sudo --version 2>/dev/null | grep -q sudo-rs && sudo sed -i ' . escapeshellarg('/^Defaults:xc_vm !requiretty$/d') . ' "$t" || true; }'
 			. ' && sudo visudo -cf "$t" > /dev/null && sudo install -m0440 -o root -g root "$t" ' . self::NODE_ROOT_SUDOERS
 			. ' && echo __NODEROOT_SUDOERS_OK__; sudo rm -f "$t"';
 		$rOut = call_user_func($rRunSSH, $rConn, $rCmd);

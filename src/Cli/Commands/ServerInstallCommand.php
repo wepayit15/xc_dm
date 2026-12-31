@@ -529,8 +529,14 @@ class ServerInstallCommand implements CommandInterface {
 			echo $rWhy . " Exiting\n";
 			return 1;
 		};
-		if ($rDistID !== 'ubuntu' || explode('.', $rVersion)[0] !== '24') {
-			return $rFail("Unsupported system: {$rDistID} {$rVersion}. The self-hosted build installs load balancers on Ubuntu 24.04 only.");
+		$rBundle = LbInstallFlow::legacyBundle($rDistID, $rVersion);
+		if ($rBundle === null) {
+			return $rFail("Unsupported system: {$rDistID} {$rVersion}. The self-hosted build installs load balancers on Ubuntu 24.04 or 26.04.");
+		}
+		foreach ($rBundle as $rNeed) {
+			if (!is_file($rInstallDir . $rNeed)) {
+				return $rFail('MAIN has no ' . $rInstallDir . $rNeed . " for {$rDistID} {$rVersion} (it comes with the self-hosted installer, v092 or later).");
+			}
 		}
 		if (!method_exists('XC_VM', 'config_export_lb')) {
 			return $rFail('This panel has no XC_VM::config_export_lb (the self-hosted core class).');
@@ -543,8 +549,8 @@ class ServerInstallCommand implements CommandInterface {
 
 		// Packages: Ubuntu's own repositories only.
 		$rPackages = array_values(array_unique(array_merge(
-			LbInstallFlow::getPackages('ubuntu', '24.04'),
-			array_values(array_filter(array_map('trim', file($rInstallDir . 'runtime_packages.txt') ?: []), static fn(string $l): bool => $l !== '' && $l[0] !== '#'))
+			LbInstallFlow::getPackages($rDistID, $rVersion),
+			array_values(array_filter(array_map('trim', file($rInstallDir . $rBundle['runtime']) ?: []), static fn(string $l): bool => $l !== '' && $l[0] !== '#'))
 		)));
 		$this->updateSystemAndInstallPackages($rConn, $rRunSSH, $rPackages, 2);
 
@@ -558,7 +564,7 @@ class ServerInstallCommand implements CommandInterface {
 		if ($rDir === null) {
 			return $rFail('Could not create a private directory on the node!');
 		}
-		foreach (['loadbalancer.tar.gz' => MAIN_HOME, 'binaries_ubuntu_24.tar.gz' => BIN_PATH] as $rFile => $rTarget) {
+		foreach (['loadbalancer.tar.gz' => MAIN_HOME, $rBundle['binaries'] => BIN_PATH] as $rFile => $rTarget) {
 			echo 'Sending ' . $rFile . "\n";
 			$rLocalSum = (string) hash_file('sha256', $rInstallDir . $rFile);
 			if (!call_user_func($rSendFileSSH, $rConn, $rInstallDir . $rFile, $rDir . '/' . $rFile, false)) {
