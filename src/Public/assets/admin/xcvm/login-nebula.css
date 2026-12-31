@@ -597,29 +597,28 @@ body { min-height: 100vh; overflow: hidden; }
 	z-index: 2;
 }
 .nb-mark svg { position: relative; z-index: 1; }
-/* v103: iStream crisp 3D chrome wordmark (clear, defined edge) */
+/* v104: iStream ice-white with electric thunder glow */
 .panel-logo-main {
-	background: linear-gradient(180deg,
-		#ffffff 0%, #dcebff 22%, #9fc2ff 46%, #3f7ad8 60%, #1a4a9c 78%, #2f6fd0 90%, #7fb0f0 100%);
-	-webkit-background-clip: text;
-	background-clip: text;
-	color: transparent;
-	-webkit-text-fill-color: transparent;
-	-webkit-text-stroke: 0.7px rgba(8, 26, 64, 0.6);
+	background: none;
+	color: #f3fbff;
+	-webkit-text-fill-color: #f3fbff;
+	-webkit-text-stroke: 0;
 	font-weight: 900;
 	font-size: 40px;
 	letter-spacing: 0.5px;
 	line-height: 1;
-	text-shadow:
-		0 1px 0 #a9c4ea, 0 2px 0 #7e9fd4, 0 3px 0 #577bb8, 0 4px 0 #35588f,
-		0 5px 7px rgba(0, 0, 0, 0.6),
-		0 0 12px rgba(60, 160, 255, 0.45);
-	animation: none;
+	text-shadow: 0 0 2px #ffffff, 0 0 8px #eaf7ff, 0 0 16px #8fe0ff, 0 0 30px #35b8ff, 0 0 52px #1f8cff, 0 0 84px #1466e6;
+	animation: istream-electric 3.4s infinite;
 }
 .panel-logo-main::first-letter {
-	-webkit-text-fill-color: transparent;
-	background: linear-gradient(180deg, #aef3ff 0%, #34c4ff 50%, #0b84e6 100%);
-	-webkit-background-clip: text;
-	background-clip: text;
+	color: #ccf6ff;
+	-webkit-text-fill-color: #ccf6ff;
+}
+@keyframes istream-electric {
+	0%, 46%, 100% { text-shadow: 0 0 2px #fff, 0 0 8px #eaf7ff, 0 0 16px #8fe0ff, 0 0 30px #35b8ff, 0 0 52px #1f8cff, 0 0 84px #1466e6; }
+	48% { text-shadow: 0 0 3px #fff, 0 0 12px #d6f3ff, 0 0 26px #7fd8ff, 0 0 48px #4fc3ff, 0 0 80px #2f8cff, 0 0 120px #1f7cff; }
+	49% { text-shadow: 0 0 1px #fff, 0 0 5px #bfe8ff, 0 0 10px #4fb8ff; }
+	51% { text-shadow: 0 0 4px #fff, 0 0 16px #e8faff, 0 0 34px #9fe4ff, 0 0 60px #5fc8ff, 0 0 96px #2f8cff, 0 0 140px #1f7cff; }
+	53% { text-shadow: 0 0 2px #fff, 0 0 8px #eaf7ff, 0 0 16px #8fe0ff, 0 0 30px #35b8ff, 0 0 52px #1f8cff, 0 0 84px #1466e6; }
 }
 @media (max-width: 480px) { .panel-logo-main { font-size: 34px; } }

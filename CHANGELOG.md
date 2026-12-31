@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v104 — iStream wordmark: ice-white electric
+
+### Changed
+- **Dropped the chrome/metal wordmark for a clean ice-white one with an electric-blue glow** that flickers like a thunder spark. Clear bright letters, no bevel or metal. Asset version v7.
+- Code: `Public/assets/admin/xcvm/login-nebula.css`, `Public/Views/admin/login.php`, `Public/Views/reseller/login.php`.
+
 ## v103 — iStream wordmark: crisper, less faded
 
 ### Changed
