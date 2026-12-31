@@ -47,6 +47,26 @@ final class ToolsMigrationDumpTest extends TestCase {
 		]), file_get_contents($this->target));
 	}
 
+	/** XC_DM v094: Odin's triggers name root@localhost as their owner, which the panel's user may not create. */
+	public function testDropsTheOwnerOfTriggersViewsAndRoutinesButNotOfRows(): void {
+		file_put_contents($this->source, implode("\n", [
+			'/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER block_insert_blocked_ips',
+			'/*!50013 DEFINER=`root`@`%` SQL SECURITY DEFINER */',
+			'CREATE DEFINER=`odin`@`localhost` PROCEDURE `p`()',
+			"INSERT INTO `notes` VALUES (1,'DEFINER=`root`@`localhost` stays in data');",
+			'',
+		]));
+
+		$this->assertSame(0, ToolsCommand::stripDatabaseSwitches($this->source, $this->target));
+		$this->assertSame(implode("\n", [
+			'/*!50003 CREATE*/ /*!50003 TRIGGER block_insert_blocked_ips',
+			'/*!50013 SQL SECURITY DEFINER */',
+			'CREATE PROCEDURE `p`()',
+			"INSERT INTO `notes` VALUES (1,'DEFINER=`root`@`localhost` stays in data');",
+			'',
+		]), file_get_contents($this->target));
+	}
+
 	public function testAPlainDumpIsCopiedUnchanged(): void {
 		$rDump = "DROP TABLE IF EXISTS `streams`;\nINSERT INTO `streams` VALUES (1);\n";
 		file_put_contents($this->source, $rDump);

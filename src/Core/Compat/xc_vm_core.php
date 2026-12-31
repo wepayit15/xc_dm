@@ -319,6 +319,9 @@ if (!class_exists('XC_VM', false)) {
 			}
 		}
 
+		/** MariaDB's message when the last db_restore() failed (XC_DM v094). */
+		public static ?string $lastRestoreError = null;
+
 		/** Drop and recreate $dbname (default: the configured DB), then import $file. */
 		public static function db_restore(string $file, ?string $dbname = null): bool {
 			$rDb = self::db();
@@ -336,7 +339,11 @@ if (!class_exists('XC_VM', false)) {
 				if ($rc1 !== 0) {
 					return false;
 				}
-				exec($rMysql . ' ' . escapeshellarg($rName) . ' < ' . escapeshellarg($file) . ' 2>/dev/null', $o, $rc2);
+				// XC_DM v094: MariaDB's own message is kept for the caller to show
+				// (the last lines of it; no password is in them).
+				$rErr = [];
+				exec($rMysql . ' ' . escapeshellarg($rName) . ' < ' . escapeshellarg($file) . ' 2>&1 >/dev/null', $rErr, $rc2);
+				self::$lastRestoreError = $rc2 === 0 ? '' : trim(implode(' ', array_slice(array_filter(array_map('trim', $rErr), static fn($l) => $l !== '' && !str_starts_with($l, '----')), -3)));
 				return $rc2 === 0;
 			} finally {
 				@unlink($rCnf);

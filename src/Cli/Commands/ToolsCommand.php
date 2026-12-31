@@ -138,6 +138,10 @@ class ToolsCommand implements CommandInterface {
 		@unlink($rCopy);
 		if (!$rRestored) {
 			echo "Error: Restore failed. Check the SQL file and database credentials.\n";
+			$rWhy = (string) (\XC_VM::$lastRestoreError ?? '');
+			if ($rWhy !== '') {
+				echo 'MariaDB said: ' . $rWhy . "\n";
+			}
 			return false;
 		}
 		if ($this->migrationTableCount() === 0) {
@@ -148,7 +152,8 @@ class ToolsCommand implements CommandInterface {
 	}
 
 	/**
-	 * Copy a .sql dump without its `USE` and `CREATE DATABASE` statements.
+	 * Copy a .sql dump without its `USE` and `CREATE DATABASE` statements (and,
+	 * XC_DM v094, without the DEFINER of its triggers, views and routines).
 	 * mysql honours them over the database named on its command line, so a
 	 * dump made with --databases / --all-databases would restore into its
 	 * original database (the live panel's, when that is `xc_vm`) and leave
@@ -171,6 +176,14 @@ class ToolsCommand implements CommandInterface {
 			if (preg_match('/^\s*(USE\s|CREATE\s+DATABASE\b)/i', $rLine)) {
 				$rDropped++;
 				continue;
+			}
+			// XC_DM v094: a trigger, view or routine owned by another account
+			// (`DEFINER=`root`@`localhost``, as Odin's backups have) needs SUPER to
+			// be created: the panel's own database user is refused (ERROR 1227) and
+			// the whole restore stopped. Without the clause the object belongs to
+			// whoever restores it. Rows (INSERT lines) are copied as they are.
+			if (stripos($rLine, 'DEFINER') !== false && !preg_match('/^\s*INSERT\s/i', $rLine)) {
+				$rLine = (string) preg_replace(['~/\*!50017 DEFINER=`[^`]*`@`[^`]*`\s*\*/\s?~', '~DEFINER\s*=\s*`[^`]*`@`[^`]*`\s?~'], '', $rLine);
 			}
 			$rCopied = @fwrite($rOut, $rLine) === strlen($rLine);
 		}
