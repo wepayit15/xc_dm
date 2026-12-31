@@ -597,7 +597,7 @@ body { min-height: 100vh; overflow: hidden; }
 	z-index: 2;
 }
 .nb-mark svg { position: relative; z-index: 1; }
-/* v104: iStream ice-white with electric thunder glow */
+/* v105: iStream ice-white, no outer glow */
 .panel-logo-main {
 	background: none;
 	color: #f3fbff;
@@ -607,18 +607,11 @@ body { min-height: 100vh; overflow: hidden; }
 	font-size: 40px;
 	letter-spacing: 0.5px;
 	line-height: 1;
-	text-shadow: 0 0 2px #ffffff, 0 0 8px #eaf7ff, 0 0 16px #8fe0ff, 0 0 30px #35b8ff, 0 0 52px #1f8cff, 0 0 84px #1466e6;
-	animation: istream-electric 3.4s infinite;
+	text-shadow: none;
+	animation: none;
 }
 .panel-logo-main::first-letter {
-	color: #ccf6ff;
-	-webkit-text-fill-color: #ccf6ff;
-}
-@keyframes istream-electric {
-	0%, 46%, 100% { text-shadow: 0 0 2px #fff, 0 0 8px #eaf7ff, 0 0 16px #8fe0ff, 0 0 30px #35b8ff, 0 0 52px #1f8cff, 0 0 84px #1466e6; }
-	48% { text-shadow: 0 0 3px #fff, 0 0 12px #d6f3ff, 0 0 26px #7fd8ff, 0 0 48px #4fc3ff, 0 0 80px #2f8cff, 0 0 120px #1f7cff; }
-	49% { text-shadow: 0 0 1px #fff, 0 0 5px #bfe8ff, 0 0 10px #4fb8ff; }
-	51% { text-shadow: 0 0 4px #fff, 0 0 16px #e8faff, 0 0 34px #9fe4ff, 0 0 60px #5fc8ff, 0 0 96px #2f8cff, 0 0 140px #1f7cff; }
-	53% { text-shadow: 0 0 2px #fff, 0 0 8px #eaf7ff, 0 0 16px #8fe0ff, 0 0 30px #35b8ff, 0 0 52px #1f8cff, 0 0 84px #1466e6; }
+	color: #9fe8ff;
+	-webkit-text-fill-color: #9fe8ff;
 }
 @media (max-width: 480px) { .panel-logo-main { font-size: 34px; } }

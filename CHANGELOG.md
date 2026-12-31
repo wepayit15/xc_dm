@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v105 — iStream wordmark: remove the outer glow
+
+### Changed
+- **Removed the outer glow/shadow** from the login wordmark — clean ice-white letters, no halo or flicker, cyan "i". Asset version v8.
+- Code: `Public/assets/admin/xcvm/login-nebula.css`, `Public/Views/admin/login.php`, `Public/Views/reseller/login.php`.
+
 ## v104 — iStream wordmark: ice-white electric
 
 ### Changed
