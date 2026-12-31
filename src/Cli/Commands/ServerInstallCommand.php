@@ -817,6 +817,7 @@ class ServerInstallCommand implements CommandInterface {
 		call_user_func($rRunSSH, $rConn, 'sudo systemctl daemon-reload');
 		call_user_func($rRunSSH, $rConn, 'sudo systemctl enable xc_vm');
 		LbInstallFlow::installHostMaintenance($rConn, $rRunSSH, $rSendFileSSH, $rServerID);
+		LbInstallFlow::installFail2ban($rConn, $rRunSSH, $rSendFileSSH, ServerRepository::getAll());
 	}
 
 	/** $rGrant false: a load balancer installed in API mode, which never gets MAIN's database. */

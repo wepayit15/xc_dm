@@ -462,6 +462,65 @@ class LbInstallFlow {
 		echo "Host maintenance installed (needrestart override, weekly restart)\n";
 	}
 
+	/** MAIN's own fail2ban jail, whose never-banned addresses a node gets too. */
+	public const FAIL2BAN_JAIL = '/etc/fail2ban/jail.d/xcdm-sshd.local';
+
+	/**
+	 * The addresses a node's fail2ban never bans: every server of this panel
+	 * (public and private address) and the addresses MAIN's own jail never
+	 * bans (the admin's, MAIN's). Only addresses and ranges, each once.
+	 *
+	 * @return string[]
+	 */
+	public static function fail2banIgnore(array $rServers, ?string $rMainJail = null): array {
+		$rList = [];
+		foreach ($rServers as $rServer) {
+			foreach (['server_ip', 'private_ip'] as $rKey) {
+				$rList[] = trim((string) ($rServer[$rKey] ?? ''));
+			}
+		}
+		$rJail = (string) @file_get_contents($rMainJail ?? self::FAIL2BAN_JAIL);
+		if (preg_match('/^\s*ignoreip\s*=(.*)$/m', $rJail, $rMatch)) {
+			$rList = array_merge($rList, preg_split('/\s+/', trim($rMatch[1])) ?: []);
+		}
+		$rOut = [];
+		foreach ($rList as $rAddress) {
+			[$rIp, $rBits] = array_pad(explode('/', $rAddress, 2), 2, null);
+			if (filter_var($rIp, FILTER_VALIDATE_IP) !== false && ($rBits === null || (ctype_digit($rBits) && (int) $rBits <= (str_contains($rIp, ':') ? 128 : 32)))) {
+				$rOut[$rAddress] = true;
+			}
+		}
+		return array_keys($rOut);
+	}
+
+	/**
+	 * SSH brute-force protection on the node: MAIN sends bin/install/
+	 * install_fail2ban.sh and runs it as root with the addresses never to ban
+	 * (fail2banIgnore). Skipped, with a line, when MAIN has no script; a node
+	 * without it still works.
+	 */
+	public static function installFail2ban($rConn, callable $rRunSSH, callable $rSendFileSSH, array $rServers): void {
+		$rScript = MAIN_HOME . 'bin/install/install_fail2ban.sh';
+		if (!is_file($rScript)) {
+			echo "fail2ban skipped: MAIN has no bin/install/install_fail2ban.sh\n";
+			return;
+		}
+		$rDir = self::privateDir($rConn, $rRunSSH);
+		if ($rDir === null) {
+			echo "fail2ban skipped: no private directory on the node\n";
+			return;
+		}
+		if (!call_user_func($rSendFileSSH, $rConn, $rScript, $rDir . '/install_fail2ban.sh', true)) {
+			call_user_func($rRunSSH, $rConn, 'rm -rf ' . $rDir);
+			echo "fail2ban skipped: could not send the script\n";
+			return;
+		}
+		$rArgs = implode(' ', array_map('escapeshellarg', self::fail2banIgnore($rServers)));
+		$rOut = call_user_func($rRunSSH, $rConn, 'sudo sh ' . $rDir . '/install_fail2ban.sh ' . $rArgs . ' 2>&1 | tail -1; rm -rf ' . $rDir);
+		$rLine = trim(is_array($rOut) ? (string) ($rOut['output'] ?? '') : '');
+		echo ($rLine !== '' ? $rLine : 'fail2ban: done') . "\n";
+	}
+
 	/**
 	 * MAIN's copy of the xcvm_core installer, the script it sends to a node. A
 	 * MAIN that reached its release through updates may not have it: until
