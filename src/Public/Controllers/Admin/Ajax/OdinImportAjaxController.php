@@ -36,7 +36,7 @@ class OdinImportAjaxController extends BaseAjaxController {
 		if ($rName === null || !is_file(OdinImport::dir() . $rName)) {
 			$this->json(['result' => false, 'error' => 'odin_import_no_file']);
 		}
-		$this->start('load', ['stage' => 'loading', 'file' => $rName]);
+		$this->start('load', array_filter(['stage' => 'loading', 'file' => $rName, 'keep' => OdinImport::state()['keep'] ?? null], static fn($v) => $v !== null));
 	}
 
 	/** action=odin_import_run: import the chosen groups from the loaded backup, in the background. */
@@ -54,7 +54,8 @@ class OdinImportAjaxController extends BaseAjaxController {
 		foreach (array_keys(OdinImport::OPTIONS) as $rKey) {
 			$rPosted[$rKey] = (bool) RequestManager::get($rKey);
 		}
-		$this->start('run', ['stage' => 'importing', 'file' => $rState['file'] ?? '', 'counts' => $rState['counts'] ?? [], 'groups' => $rGroups, 'options' => OdinImport::options($rPosted)]);
+		// `keep`: what an earlier, stopped attempt took before it touched anything.
+		$this->start('run', array_filter(['stage' => 'importing', 'file' => $rState['file'] ?? '', 'counts' => $rState['counts'] ?? [], 'groups' => $rGroups, 'options' => OdinImport::options($rPosted), 'keep' => $rState['keep'] ?? null], static fn($v) => $v !== null));
 	}
 
 	/** action=odin_import_status: the job's stage and the end of its log. */

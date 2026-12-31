@@ -20,8 +20,8 @@ use XcVm\Core\Database\DatabaseHandler;
  * Never imported: Odin's servers. Every stream is put on this panel's MAIN
  * server; live channels and radio can be made on demand.
  *
- * The job's state is a JSON file (TMP_PATH odin_import.json) and its log a
- * text file next to it; the page reads both.
+ * The job's state is a JSON file (.state.json in the import folder) and its
+ * log a text file next to it (.import.log); the page reads both.
  *
  * @package XC_DM_Domain_Import
  * @license AGPL-3.0 https://www.gnu.org/licenses/agpl-3.0.html
@@ -91,12 +91,23 @@ final class OdinImport {
 		return self::$dirOverride ?? MAIN_HOME . self::DIR;
 	}
 
+	// In the import folder, not TMP_PATH: cron:tmp sweeps files there that have
+	// not changed for ten minutes, and the state does not change while the
+	// migration runs. Dot-names: files() does not list them.
 	public static function stateFile(): string {
-		return TMP_PATH . 'odin_import.json';
+		self::ensureDir();
+		return self::dir() . '.state.json';
 	}
 
 	public static function logFile(): string {
-		return TMP_PATH . 'odin_import.log';
+		self::ensureDir();
+		return self::dir() . '.import.log';
+	}
+
+	private static function ensureDir(): void {
+		if (!is_dir(self::dir())) {
+			@mkdir(self::dir(), 0750, true);
+		}
 	}
 
 	/**
@@ -240,8 +251,13 @@ final class OdinImport {
 	}
 
 	public static function saveState(array $rState): void {
+		// Owner only: it can hold this panel's admin accounts until an import finishes.
 		$rTmp = self::stateFile() . '.tmp';
-		if (@file_put_contents($rTmp, json_encode($rState)) !== false) {
+		$rOld = umask(0077);
+		$rWritten = @file_put_contents($rTmp, json_encode($rState));
+		umask($rOld);
+		if ($rWritten !== false) {
+			@chmod($rTmp, 0600);
 			@rename($rTmp, self::stateFile());
 		}
 	}

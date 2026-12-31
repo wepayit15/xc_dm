@@ -96,6 +96,17 @@ class OdinImportCommand implements CommandInterface {
 			if (!OdinImport::isOdinSchema($odb)) {
 				throw new \RuntimeException('This backup is not an Odin / Xtream Codes database (it has no reg_users, users and streams tables).');
 			}
+			// Odin's logs and statistics (MigrateCommand::LEGACY_JUNK, odin_blocker
+			// among them with millions of rows) are never imported: dropped here,
+			// or the migration's recovery copy of the source pages through them
+			// for an hour. The backup file itself stays in the import folder.
+			$rJunk = array_values(array_intersect(MigrateCommand::LEGACY_JUNK, array_keys(OdinImport::backupTables($odb))));
+			foreach ($rJunk as $rTable) {
+				$odb->query('DROP TABLE IF EXISTS `' . $rTable . '`;');
+			}
+			if ($rJunk !== []) {
+				OdinImport::log('Left out Odin\'s logs and statistics: ' . implode(', ', $rJunk) . '.');
+			}
 			$rState['counts'] = OdinImport::counts($odb);
 			$rState['tables'] = count(OdinImport::backupTables($odb));
 		} finally {
@@ -118,6 +129,12 @@ class OdinImportCommand implements CommandInterface {
 		if (file_exists(TMP_PATH . '.migration.cleanup')) {
 			throw new \RuntimeException('An earlier migration was interrupted during its clean-up; see ' . TMP_PATH . '.migration.cleanup.');
 		}
+		// The migration ends by saving the backup's other tables there: checked
+		// first, not after the copy (a folder left by a migration run as root).
+		$rModules = MAIN_HOME . 'Modules/migration/';
+		if (is_dir($rModules) ? !is_writable($rModules) : !is_writable(MAIN_HOME . 'Modules/')) {
+			throw new \RuntimeException('The panel cannot write ' . $rModules . ' (made by root?). Run as root: chown -R xc_vm:xc_vm ' . $rModules);
+		}
 		$db = self::db();
 		$db->query("SELECT COUNT(*) FROM `information_schema`.`tables` WHERE `table_schema` = 'xc_vm_migrate';");
 		if ((int) $db->get_col() === 0) {
@@ -133,8 +150,16 @@ class OdinImportCommand implements CommandInterface {
 		$rState['panel_backup'] = basename($rBackup);
 		OdinImport::log('Panel backup: ' . basename($rBackup) . ' (Backups page).');
 
-		$rSettings = $rOptions['keep_settings'] ? OdinImport::settingsSnapshot($db) : [];
-		$rAdmins = $rOptions['keep_admins'] && in_array('resellers', $rGroups, true) ? OdinImport::adminSnapshot($db) : [];
+		// What is kept is taken before the first attempt and remembered until an
+		// import finishes: a retry after a stop must not keep what the stopped
+		// attempt had already brought from Odin.
+		$rKeep = (array) ($rState['keep'] ?? []);
+		$rKeep['settings'] ??= OdinImport::settingsSnapshot($db);
+		$rKeep['admins'] ??= OdinImport::adminSnapshot($db);
+		$rState['keep'] = $rKeep;
+		OdinImport::saveState($rState);
+		$rSettings = $rOptions['keep_settings'] ? $rKeep['settings'] : [];
+		$rAdmins = $rOptions['keep_admins'] && in_array('resellers', $rGroups, true) ? $rKeep['admins'] : [];
 
 		// The core migration, for exactly these tables.
 		file_put_contents(TMP_PATH . '.migration.options', json_encode(OdinImport::tablesFor($rGroups)));
@@ -174,6 +199,7 @@ class OdinImportCommand implements CommandInterface {
 			OdinImport::log($rAdded === [] ? 'This panel\'s admin accounts: Odin has accounts of the same names; Odin\'s are kept.' : 'Kept this panel\'s admin accounts: ' . implode(', ', $rAdded) . '.');
 		}
 		SettingsManager::clearCache();
+		unset($rState['keep']);
 		OdinImport::log('Done. Review the settings and the servers\' streams before letting customers in.');
 		return true;
 	}
