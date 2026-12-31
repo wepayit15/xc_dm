@@ -468,3 +468,112 @@ body { min-height: 100vh; overflow: hidden; }
 @media (max-width: 640px) {
 	.nb-rings { display: none; }
 }
+
+/* ===== v095: the panel as a 3D HUD plate (angled corners, neon edge, depth) ===== */
+.login-panel {
+	isolation: isolate;
+	background: none;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	box-shadow: none;
+	border-radius: 0;
+	padding: 46px 40px 34px;
+}
+.login-panel::before { display: none; }
+.nb-corner { display: none; }
+
+/* The neon edge: a gradient shell clipped to the plate's shape; the glow follows the cut corners. */
+.nb-glowwrap {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	filter: drop-shadow(0 0 10px rgba(57, 213, 255, 0.45)) drop-shadow(0 0 28px rgba(47, 140, 255, 0.25));
+	pointer-events: none;
+}
+.nb-shell, .nb-plate, .nb-depth {
+	position: absolute;
+	clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 54px), calc(100% - 54px) 100%, 54px 100%, 0 calc(100% - 54px), 0 26px);
+}
+.nb-shell {
+	inset: 0;
+	background: conic-gradient(from var(--nb-angle, 0deg), #39d5ff, #2f8cff 25%, #ff9a2a 50%, #2f8cff 75%, #39d5ff);
+	animation: nb-turn 8s linear infinite;
+}
+.nb-plate {
+	inset: 2px;
+	clip-path: polygon(25px 0, calc(100% - 25px) 0, 100% 25px, 100% calc(100% - 53px), calc(100% - 53px) 100%, 53px 100%, 0 calc(100% - 53px), 0 25px);
+	background:
+		linear-gradient(180deg, rgba(120, 180, 255, 0.10), transparent 30%),
+		linear-gradient(160deg, rgba(10, 24, 54, 0.97) 0%, rgba(5, 12, 30, 0.97) 60%, rgba(8, 18, 40, 0.98) 100%);
+}
+/* An inner frame line, as on the Sci-Fi panel. */
+.nb-plate::after {
+	content: "";
+	position: absolute;
+	inset: 8px;
+	border: 1px solid rgba(110, 170, 255, 0.16);
+	clip-path: polygon(19px 0, calc(100% - 19px) 0, 100% 19px, 100% calc(100% - 47px), calc(100% - 47px) 100%, 47px 100%, 0 calc(100% - 47px), 0 19px);
+}
+/* Depth: the plate's thickness showing under it. */
+.nb-depth {
+	inset: 0;
+	z-index: -2;
+	transform: translateY(12px);
+	background: linear-gradient(180deg, #0a2a5c, #04122c);
+	filter: drop-shadow(0 30px 50px rgba(0, 0, 0, 0.7));
+	pointer-events: none;
+}
+.nb-depth::after {
+	content: "";
+	position: absolute;
+	left: 54px; right: 54px; bottom: 0;
+	height: 3px;
+	background: linear-gradient(90deg, transparent, rgba(255, 140, 40, 0.9), transparent);
+	box-shadow: 0 0 14px rgba(255, 140, 40, 0.8);
+}
+
+/* Neon legs off the lower corners and accents on the top edge. */
+.nb-leg, .nb-tick {
+	position: absolute;
+	pointer-events: none;
+	z-index: -1;
+	border-radius: 2px;
+}
+.nb-leg { width: 74px; height: 3px; bottom: 22px; background: linear-gradient(90deg, rgba(255, 150, 50, 0), #ff9a2a); box-shadow: 0 0 12px rgba(255, 140, 40, 0.9); }
+.nb-leg.l { left: -50px; transform: rotate(45deg); transform-origin: right center; }
+.nb-leg.r { right: -50px; transform: rotate(-45deg); transform-origin: left center; background: linear-gradient(90deg, #ff9a2a, rgba(255, 150, 50, 0)); }
+.nb-tick { top: -6px; height: 3px; width: 70px; background: #39d5ff; box-shadow: 0 0 12px rgba(57, 213, 255, 0.9); }
+.nb-tick.l { left: 46px; }
+.nb-tick.r { right: 46px; }
+.nb-tick.c { left: 50%; width: 26px; margin-left: -13px; top: -9px; background: #ff9a2a; box-shadow: 0 0 12px rgba(255, 140, 40, 0.9); }
+.nb-side { position: absolute; top: 34%; width: 3px; height: 90px; z-index: -1; background: linear-gradient(180deg, transparent, #39d5ff, transparent); box-shadow: 0 0 12px rgba(57, 213, 255, 0.8); pointer-events: none; }
+.nb-side.l { left: -6px; }
+.nb-side.r { right: -6px; }
+
+/* Fields and button with cut corners and a bevel, to match. */
+.form-control {
+	border-radius: 0;
+	clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+	background: linear-gradient(180deg, rgba(3, 10, 26, 0.95), rgba(6, 16, 38, 0.95));
+	box-shadow: inset 0 1px 0 rgba(140, 190, 255, 0.10), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
+}
+.form-control:focus { box-shadow: inset 0 0 0 1px rgba(57, 160, 255, 0.9), inset 0 0 18px rgba(47, 140, 255, 0.25); }
+.login-button {
+	border-radius: 0;
+	clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(150, 40, 0, 0.45);
+}
+.login-button:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -3px 0 rgba(150, 40, 0, 0.45), 0 0 26px rgba(255, 120, 30, 0.45); }
+.nb-strip { margin: -12px 0 22px; padding: 0 2px 12px; }
+.nb-shimmer { clip-path: polygon(26px 0, calc(100% - 26px) 0, 100% 26px, 100% calc(100% - 54px), calc(100% - 54px) 100%, 54px 100%, 0 calc(100% - 54px), 0 26px); border-radius: 0; z-index: 0; }
+.nb-rings { z-index: -3; }
+
+@media (max-width: 480px) {
+	.login-panel { padding: 38px 24px 30px; }
+	.nb-leg { width: 46px; }
+	.nb-leg.l { left: -30px; }
+	.nb-leg.r { right: -30px; }
+}
+/* The cut-corner fields form their own layer: the icons stay above them. */
+.input-icon, .show-password { z-index: 2; }
+.input-icon { color: #7f9cc8; }
