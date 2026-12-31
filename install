@@ -266,9 +266,9 @@ nice                            = 0
 user                            = mysql
 port                            = 3306
 basedir                         = /usr
-datadir                         = /var/lib/mysql
+datadir                         = {{DATADIR}}
 tmpdir                          = /tmp
-lc-messages-dir                 = /usr/share/mysql
+lc-messages-dir                 = {{LC_MESSAGES_DIR}}
 skip-external-locking
 skip-name-resolve
 bind-address                    = *
@@ -1389,6 +1389,11 @@ def generate_mysql_config(total_ram_mb):
     config = config.replace("{{BUFFER_POOL_SIZE}}", buffer_pool_size)
     config = config.replace("{{BUFFER_POOL_INSTANCES}}", buffer_pool_instances)
     config = config.replace("{{THREAD_CACHE}}", str(thread_cache))
+    # XC_DM v093: Ubuntu 26.04's MariaDB 11.8 keeps its data in /var/lib/mariadb
+    # and its messages in /usr/share/mariadb (24.04: /var/lib/mysql and
+    # /usr/share/mysql). Use whichever this system has.
+    config = config.replace("{{DATADIR}}", mariadb_datadir())
+    config = config.replace("{{LC_MESSAGES_DIR}}", "/usr/share/mariadb" if os.path.isdir("/usr/share/mariadb") and not os.path.isdir("/usr/share/mysql/english") else "/usr/share/mysql")
     config = config.replace("{{THREAD_POOL_MAX_THREADS}}", str(thread_pool_max_threads))
 
     printc(f"RAM detected: {total_ram_mb}MB", col.OKGREEN)
@@ -1408,6 +1413,15 @@ def write_secret(path, text):
     with io.open(fd, "w", encoding="utf-8") as rFile:
         rFile.write(text)
     os.chmod(path, 0o600)
+
+
+def mariadb_datadir():
+    """XC_DM v093: the data directory the installed MariaDB uses: /var/lib/mysql
+    (Ubuntu 24.04) or /var/lib/mariadb (Ubuntu 26.04, MariaDB 11.8.6-5 on)."""
+    for d in ("/var/lib/mysql", "/var/lib/mariadb"):
+        if os.path.isfile(os.path.join(d, "ibdata1")) or os.path.isdir(os.path.join(d, "mysql")):
+            return d
+    return "/var/lib/mariadb" if os.path.isdir("/var/lib/mariadb") and not os.path.isdir("/var/lib/mysql") else "/var/lib/mysql"
 
 
 def generate_random_password(length=32):
