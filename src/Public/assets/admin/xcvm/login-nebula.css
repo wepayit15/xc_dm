@@ -597,19 +597,33 @@ body { min-height: 100vh; overflow: hidden; }
 	z-index: 2;
 }
 .nb-mark svg { position: relative; z-index: 1; }
-/* clean white wordmark, cyan "i" */
+/* v102: iStream 3D chrome wordmark */
 .panel-logo-main {
-	background: none;
-	-webkit-background-clip: border-box;
-	background-clip: border-box;
-	color: #eaf2ff;
-	-webkit-text-fill-color: #eaf2ff;
-	font-weight: 800;
-	letter-spacing: -0.02em;
-	text-shadow: 0 2px 18px rgba(47, 140, 255, 0.35);
+	background: linear-gradient(180deg,
+		#eaf4ff 0%, #ffffff 12%, #c3ddff 26%, #ffffff 40%,
+		#7fb0f0 50%, #ffffff 57%, #3f78d8 70%, #16418f 83%, #5a9aff 92%, #d4e6ff 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	-webkit-text-fill-color: transparent;
+	font-weight: 900;
+	font-size: 40px;
+	letter-spacing: 0.5px;
+	line-height: 1;
+	text-shadow:
+		0 1px 0 #bcd4f0, 0 2px 0 #9cbce8, 0 3px 0 #7ea0d8,
+		0 4px 0 #6286c4, 0 5px 0 #4a6eae, 0 6px 0 #375898,
+		0 7px 0 #294781, 0 8px 0 #1f3a6c,
+		0 10px 18px rgba(0, 0, 0, 0.65),
+		0 0 30px rgba(70, 180, 255, 0.85),
+		0 0 66px rgba(47, 140, 255, 0.6),
+		0 0 104px rgba(47, 140, 255, 0.35);
 	animation: none;
 }
 .panel-logo-main::first-letter {
-	color: #39d5ff;
-	-webkit-text-fill-color: #39d5ff;
+	-webkit-text-fill-color: transparent;
+	background: linear-gradient(180deg, #d4faff 0%, #5fdcff 42%, #13a6ff 100%);
+	-webkit-background-clip: text;
+	background-clip: text;
 }
+@media (max-width: 480px) { .panel-logo-main { font-size: 34px; } }

@@ -113,7 +113,7 @@ $rNebula = $rDesign === 'nebula';
             <script src="assets/xcvm/login-theme.js?v=3"></script>
         <?php elseif ($rNebula): ?>
             <link rel="stylesheet" href="/assets/fonts/fonts.css">
-            <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=4">
+            <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=5">
         <script src="assets/xcvm/login-nebula.js?v=1" defer></script>
         <?php else: ?>
             <link rel="stylesheet" href="/assets/fonts/fonts.css">

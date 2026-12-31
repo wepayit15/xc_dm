@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v102 — iStream 3D chrome wordmark
+
+### Changed
+- **The login wordmark is now a 3D chrome treatment** — polished metallic gradient with highlight glints, a deep extruded steel edge and a blue neon halo; the first letter ("i") is a bright cyan gradient. Scales down on narrow phones. Asset version bumped to v5.
+- Code: `Public/assets/admin/xcvm/login-nebula.css`, `Public/Views/admin/login.php`, `Public/Views/reseller/login.php`.
+
 ## v101 — iStream branding on the login
 
 ### Changed
