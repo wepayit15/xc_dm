@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v098 — Import from Odin page: sidebar works
+
+### Fixed
+- **On the Import from Odin page the sidebar did not open or navigate** (Dashboard, User Lines and the rest could not be reached). The view never called `LayoutRenderer::renderFooter('admin')`, so the shell was not closed and the core scripts (jQuery, Bootstrap, `menu.js`, `main.js`) never loaded. The view now renders the footer before its own script and closes `</body></html>`, like every other admin page.
+- Code: `Public/Views/admin/odin_import.php`.
+
 ## v097 — fail2ban set up by the installers
 
 ### Added

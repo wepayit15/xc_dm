@@ -9,6 +9,7 @@
  * In scope: $rState (OdinImport::state()), $rRunning, $rFiles, $rDir, $rLog.
  */
 
+use XcVm\Core\Util\LayoutRenderer;
 use XcVm\Domain\Import\OdinImport;
 
 $rStage = (string) ($rState['stage'] ?? 'idle');
@@ -98,6 +99,10 @@ foreach (array_keys(OdinImport::GROUPS) as $rGroup) {
     </div>
 </div>
 
+<?php
+// The panel's footer: closes the shell and loads the menu and core scripts.
+LayoutRenderer::renderFooter('admin');
+?>
 <script>
     (function() {
         var texts = <?= json_encode([
@@ -208,3 +213,6 @@ foreach (array_keys(OdinImport::GROUPS) as $rGroup) {
         if (running) { poll(); }
     })();
 </script>
+</body>
+
+</html>
