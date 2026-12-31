@@ -577,3 +577,39 @@ body { min-height: 100vh; overflow: hidden; }
 /* The cut-corner fields form their own layer: the icons stay above them. */
 .input-icon, .show-password { z-index: 2; }
 .input-icon { color: #7f9cc8; }
+
+/* ===== v101: iStream brand logo — blue app badge + accented "i" wordmark ===== */
+.nb-mark {
+	background: linear-gradient(145deg, #2f8cff 0%, #17408f 100%);
+	box-shadow: 0 10px 30px rgba(20, 90, 220, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -6px 16px rgba(0, 0, 0, 0.35);
+}
+/* orange accent dot, top-right of the badge */
+.nb-mark::before {
+	content: "";
+	position: absolute;
+	top: 9px;
+	right: 9px;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: #ff9a2a;
+	box-shadow: 0 0 10px rgba(255, 150, 40, 0.9);
+	z-index: 2;
+}
+.nb-mark svg { position: relative; z-index: 1; }
+/* clean white wordmark, cyan "i" */
+.panel-logo-main {
+	background: none;
+	-webkit-background-clip: border-box;
+	background-clip: border-box;
+	color: #eaf2ff;
+	-webkit-text-fill-color: #eaf2ff;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	text-shadow: 0 2px 18px rgba(47, 140, 255, 0.35);
+	animation: none;
+}
+.panel-logo-main::first-letter {
+	color: #39d5ff;
+	-webkit-text-fill-color: #39d5ff;
+}

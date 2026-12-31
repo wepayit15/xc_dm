@@ -113,7 +113,7 @@ $rNebula = $rDesign === 'nebula';
             <script src="assets/xcvm/login-theme.js?v=3"></script>
         <?php elseif ($rNebula): ?>
             <link rel="stylesheet" href="/assets/fonts/fonts.css">
-            <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=3">
+            <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=4">
         <script src="assets/xcvm/login-nebula.js?v=1" defer></script>
         <?php else: ?>
             <link rel="stylesheet" href="/assets/fonts/fonts.css">
@@ -214,7 +214,7 @@ $rNebula = $rDesign === 'nebula';
                     <span class="panel-divider" aria-hidden="true"></span>
 
                     <div class="panel-foot">
-                        &copy; <?= $rYears ?> XC_DM &middot; based on XC_VM by <?= AdminHelpers::getAttribution() ?>
+                        &copy; <?= $rYears ?> <?= htmlspecialchars($rBrand, ENT_QUOTES) ?> &middot; based on XC_VM by <?= AdminHelpers::getAttribution() ?>
                     </div>
                 </section>
 

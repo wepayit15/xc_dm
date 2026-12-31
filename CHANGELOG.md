@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v101 — iStream branding on the login
+
+### Changed
+- **Login rebranded to iStream** on the Nebula design. The logo badge is now a blue app-style icon (blue gradient, animated cyan ring, orange accent dot) instead of the orange one; the wordmark (driven by the panel's name setting) is clean white with a cyan first letter. The footer product name now uses the panel's own name instead of the hardcoded "XC_DM", while keeping the "based on XC_VM by Vateron Media · AGPL-3.0" attribution.
+- Code: `Public/assets/admin/xcvm/login-nebula.css` (logo overrides), `Public/Views/admin/login.php` and `Public/Views/reseller/login.php` (footer brand, asset version bumped to v4).
+
 ## v100 — Movies page: status filter
 
 ### Fixed
