@@ -172,6 +172,14 @@ class OdinImportCommand implements CommandInterface {
 		$rSettings = $rOptions['keep_settings'] ? $rKeep['settings'] : [];
 		$rAdmins = $rOptions['keep_admins'] && in_array('resellers', $rGroups, true) ? $rKeep['admins'] : [];
 
+		// Odin's built-in groups are not copied: where their accounts go is read
+		// from the backup now (the migration empties it) and kept for a retry.
+		if (in_array('resellers', $rGroups, true) && !isset($rKeep['group_map'])) {
+			$rKeep['group_map'] = OdinImport::builtinGroupMap(new DatabaseHandler(migrate: true));
+			$rState['keep'] = $rKeep;
+			OdinImport::saveState($rState);
+		}
+
 		// The core migration, for exactly these tables.
 		file_put_contents(TMP_PATH . '.migration.options', json_encode(OdinImport::tablesFor($rGroups)));
 		@unlink(TMP_PATH . '.migration.status');
@@ -210,6 +218,12 @@ class OdinImportCommand implements CommandInterface {
 			$rTidied = OdinImport::tidyBouquets($db);
 			if ($rTidied > 0) {
 				OdinImport::log($rTidied . ' bouquets no longer list streams that were not imported.');
+			}
+		}
+		if (!empty($rKeep['group_map'])) {
+			$rMoved = OdinImport::remapGroups($db, (array) $rKeep['group_map']);
+			if ($rMoved['moved'] > 0) {
+				OdinImport::log('Accounts of Odin\'s built-in groups: ' . number_format($rMoved['moved']) . ' put in Administrators or Resellers' . ($rMoved['disabled'] > 0 ? ', ' . number_format($rMoved['disabled']) . ' of them disabled (Registered Users or Banned in Odin: no panel role there)' : '') . '.');
 			}
 		}
 		if ($rSettings !== []) {

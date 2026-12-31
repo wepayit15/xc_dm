@@ -377,6 +377,66 @@ final class OdinImport {
 		return $rAdded;
 	}
 
+	/**
+	 * Odin's built-in groups (can_delete 0: Channel Admin, Registered Users,
+	 * Banned, Resellers) are not copied, and their ids mean other groups here
+	 * (1 Administrators, 2 Resellers). Where their accounts go: an admin
+	 * group to 1, a reseller group to 2, any other (no panel role in Odin) to
+	 * 2 and disabled. [odin group id => [panel group id, disable]].
+	 *
+	 * @return array<int, array{0: int, 1: bool}>
+	 */
+	public static function builtinGroupMap(DatabaseHandler $rBackup): array {
+		$rBackup->query('SELECT `group_id`, `is_admin`, `is_reseller` FROM `member_groups` WHERE `can_delete` = 0;');
+		$rMap = [];
+		foreach ($rBackup->get_rows() ?: [] as $rGroup) {
+			if ((int) $rGroup['is_admin'] === 1) {
+				$rMap[(int) $rGroup['group_id']] = [1, false];
+			} elseif ((int) $rGroup['is_reseller'] === 1) {
+				$rMap[(int) $rGroup['group_id']] = [2, false];
+			} else {
+				$rMap[(int) $rGroup['group_id']] = [2, true];
+			}
+		}
+		return $rMap;
+	}
+
+	/**
+	 * Move the imported accounts of Odin's built-in groups (builtinGroupMap)
+	 * in one statement, so an account is moved once. Returns how many moved
+	 * and how many were disabled.
+	 *
+	 * @param array<int|string, array{0: int, 1: bool}> $rMap
+	 * @return array{moved: int, disabled: int}
+	 */
+	public static function remapGroups(DatabaseHandler $db, array $rMap): array {
+		$rGroup = '';
+		$rStatus = '';
+		$rIds = [];
+		foreach ($rMap as $rFrom => [$rTo, $rDisable]) {
+			$rFrom = (int) $rFrom;
+			$rIds[] = $rFrom;
+			$rGroup .= ' WHEN ' . $rFrom . ' THEN ' . (int) $rTo;
+			if ($rDisable) {
+				$rStatus .= ' WHEN ' . $rFrom . ' THEN 0';
+			}
+		}
+		if ($rIds === []) {
+			return ['moved' => 0, 'disabled' => 0];
+		}
+		$rIn = implode(', ', $rIds);
+		$db->query('SELECT COUNT(*) FROM `users` WHERE `member_group_id` IN (' . $rIn . ');');
+		$rMoved = (int) $db->get_col();
+		$rDisabled = 0;
+		if ($rStatus !== '') {
+			$db->query('SELECT COUNT(*) FROM `users` WHERE `member_group_id` IN (' . implode(', ', array_keys(array_filter($rMap, static fn($r) => $r[1]))) . ');');
+			$rDisabled = (int) $db->get_col();
+		}
+		// status first: it reads the Odin group id, which the group column still holds.
+		$db->query('UPDATE `users` SET `status` = CASE `member_group_id`' . ($rStatus !== '' ? $rStatus : ' WHEN -1 THEN 0') . ' ELSE `status` END, `member_group_id` = CASE `member_group_id`' . $rGroup . ' ELSE `member_group_id` END WHERE `member_group_id` IN (' . $rIn . ');');
+		return ['moved' => $rMoved, 'disabled' => $rDisabled];
+	}
+
 	/** Where the panel's own streams of types not chosen wait while the migration runs. */
 	public const KEEP_TABLES = ['streams' => '_odin_keep_streams', 'streams_servers' => '_odin_keep_streams_servers', 'streams_options' => '_odin_keep_streams_options'];
 

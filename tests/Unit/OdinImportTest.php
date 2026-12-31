@@ -142,6 +142,23 @@ final class OdinImportTest extends TestCase {
 		$this->assertSame(1, (int) $db->get_col());
 	}
 
+	public function testOdinsBuiltInGroupsLandInAdministratorsOrResellers(): void {
+		$db = new TestDb();
+		$db->exec('CREATE TABLE `member_groups` (`group_id` int PRIMARY KEY, `is_admin` int, `is_reseller` int, `can_delete` int);');
+		// Odin: 1 Channel Admin, 2 Registered Users, 3 Banned, 4 Resellers (built in), 7 an own group.
+		$db->exec('INSERT INTO `member_groups` VALUES (1, 1, 0, 0), (2, 0, 0, 0), (3, 0, 0, 0), (4, 0, 1, 0), (7, 1, 1, 1);');
+		$rMap = OdinImport::builtinGroupMap($db);
+		$this->assertSame([1 => [1, false], 2 => [2, true], 3 => [2, true], 4 => [2, false]], $rMap);
+
+		$db->exec('CREATE TABLE `users` (`id` int PRIMARY KEY, `member_group_id` int, `status` int);');
+		$db->exec('INSERT INTO `users` VALUES (1, 1, 1), (2, 4, 1), (3, 4, 1), (4, 2, 1), (5, 7, 1), (6, 3, 1);');
+		// As kept in the job's state (JSON: string keys).
+		$this->assertSame(['moved' => 5, 'disabled' => 2], OdinImport::remapGroups($db, json_decode(json_encode($rMap), true)));
+
+		$db->query('SELECT `id`, `member_group_id`, `status` FROM `users` ORDER BY `id`;');
+		$this->assertSame([[1, 1, 1], [2, 2, 1], [3, 2, 1], [4, 2, 0], [5, 7, 1], [6, 2, 0]], array_map(static fn(array $r): array => [(int) $r['id'], (int) $r['member_group_id'], (int) $r['status']], $db->get_rows()));
+	}
+
 	private function streamDb(): TestDb {
 		$db = new TestDb();
 		$db->exec('CREATE TABLE `streams` (`id` int PRIMARY KEY, `type` int);');
