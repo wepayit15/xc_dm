@@ -16,10 +16,13 @@ $rYears = (date('Y') === '2025') ? '2025' : '2025–' . date('Y');
 $rRecaptcha = (bool)($rSettings['recaptcha_enable'] ?? false);
 $rCurrentLang = Translator::current();
 $rIsRtl = Translator::isRtl($rCurrentLang);
+$rDesign = UiReference::loginDesign($rSettings['login_design'] ?? null);
 $rClassicLogin = UiReference::loginDesign($rSettings['login_design'] ?? null) === 'classic';
+// XC_DM v095: Nebula, the blue sci-fi design with the dashboard's bolt (its own stylesheet).
+$rNebula = $rDesign === 'nebula';
 ?>
 <!DOCTYPE html>
-<html lang="<?= htmlspecialchars($rCurrentLang, ENT_QUOTES); ?>" dir="<?= $rIsRtl ? 'rtl' : 'ltr'; ?>" data-login-design="<?= $rClassicLogin ? 'classic' : 'scifi'; ?>"<?= $rClassicLogin ? ' data-bs-theme="light"' : ''; ?>>
+<html lang="<?= htmlspecialchars($rCurrentLang, ENT_QUOTES); ?>" dir="<?= $rIsRtl ? 'rtl' : 'ltr'; ?>" data-login-design="<?= htmlspecialchars($rDesign, ENT_QUOTES); ?>"<?= $rClassicLogin ? ' data-bs-theme="light"' : ''; ?>>
 
 <head>
     <meta charset="UTF-8">
@@ -33,6 +36,9 @@ $rClassicLogin = UiReference::loginDesign($rSettings['login_design'] ?? null) ==
         <link rel="stylesheet" href="assets/vendor/css/custom.css">
         <link rel="stylesheet" href="assets/xcvm/login-classic.css?v=1">
         <script src="assets/xcvm/login-theme.js?v=3"></script>
+    <?php elseif ($rNebula): ?>
+        <link rel="stylesheet" href="/assets/fonts/fonts.css">
+        <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=1">
     <?php else: ?>
         <link rel="stylesheet" href="/assets/fonts/fonts.css">
         <link rel="stylesheet" href="assets/xcvm/login.css?v=scifi-1">
@@ -44,7 +50,9 @@ $rClassicLogin = UiReference::loginDesign($rSettings['login_design'] ?? null) ==
 </head>
 
 <body>
-    <?php if (!$rClassicLogin): ?>
+        <?php if ($rNebula): ?>
+        <div class="nb-bg" aria-hidden="true"><span class="nb-orb o1"></span><span class="nb-orb o2"></span><span class="nb-orb o3"></span><span class="nb-stars"></span><span class="nb-grid"></span><span class="nb-scan"></span></div>
+        <?php elseif (!$rClassicLogin): ?>
     <div class="background"></div>
     <div class="grid"></div>
     <?php endif; ?>
@@ -52,9 +60,10 @@ $rClassicLogin = UiReference::loginDesign($rSettings['login_design'] ?? null) ==
     <div class="page">
         <div class="stage">
             <section class="login-panel<?= $rClassicLogin ? ' card' : ''; ?>">
-                <?php if (!$rClassicLogin): ?><span class="panel-frame" aria-hidden="true"></span><?php endif; ?>
+                <?php if ($rNebula): ?><span class="nb-corner tl" aria-hidden="true"></span><span class="nb-corner tr" aria-hidden="true"></span><span class="nb-corner bl" aria-hidden="true"></span><span class="nb-corner br" aria-hidden="true"></span><?php elseif (!$rClassicLogin): ?><span class="panel-frame" aria-hidden="true"></span><?php endif; ?>
 
                 <div class="panel-logo">
+                    <?php if ($rNebula): ?><div class="nb-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div><?php endif; ?>
                     <h1 class="panel-logo-main"><?= htmlspecialchars($rBrand, ENT_QUOTES) ?></h1>
                     <div class="panel-title"><?= $language::get('reseller_access') ?></div>
                 </div>
@@ -141,7 +150,7 @@ $rClassicLogin = UiReference::loginDesign($rSettings['login_design'] ?? null) ==
                 </div>
             </section>
 
-            <?php if (!$rClassicLogin): ?>
+            <?php if (!$rClassicLogin && !$rNebula): ?>
             <div class="panel-glow" aria-hidden="true">
                 <span class="g-left"></span>
                 <span class="g-top"></span>
