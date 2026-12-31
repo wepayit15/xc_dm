@@ -113,7 +113,8 @@ $rNebula = $rDesign === 'nebula';
             <script src="assets/xcvm/login-theme.js?v=3"></script>
         <?php elseif ($rNebula): ?>
             <link rel="stylesheet" href="/assets/fonts/fonts.css">
-            <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=1">
+            <link rel="stylesheet" href="assets/xcvm/login-nebula.css?v=2">
+        <script src="assets/xcvm/login-nebula.js?v=1" defer></script>
         <?php else: ?>
             <link rel="stylesheet" href="/assets/fonts/fonts.css">
             <link rel="stylesheet" href="assets/xcvm/login.css?v=scifi-1">
@@ -126,7 +127,7 @@ $rNebula = $rDesign === 'nebula';
 
     <body>
         <?php if ($rNebula): ?>
-        <div class="nb-bg" aria-hidden="true"><span class="nb-orb o1"></span><span class="nb-orb o2"></span><span class="nb-orb o3"></span><span class="nb-stars"></span><span class="nb-grid"></span><span class="nb-scan"></span></div>
+        <?php require MAIN_HOME . 'Public/Views/layouts/login_nebula_bg.php'; ?>
         <?php elseif (!$rClassicLogin): ?>
         <div class="background"></div>
         <div class="grid"></div>
@@ -135,10 +136,10 @@ $rNebula = $rDesign === 'nebula';
         <div class="page">
             <div class="stage">
                 <section class="login-panel<?= $rClassicLogin ? ' card' : ''; ?>">
-                    <?php if ($rNebula): ?><span class="nb-corner tl" aria-hidden="true"></span><span class="nb-corner tr" aria-hidden="true"></span><span class="nb-corner bl" aria-hidden="true"></span><span class="nb-corner br" aria-hidden="true"></span><?php elseif (!$rClassicLogin): ?><span class="panel-frame" aria-hidden="true"></span><?php endif; ?>
+                    <?php if ($rNebula): ?><span class="nb-corner tl" aria-hidden="true"></span><span class="nb-corner tr" aria-hidden="true"></span><span class="nb-corner bl" aria-hidden="true"></span><span class="nb-corner br" aria-hidden="true"></span><span class="nb-shimmer" aria-hidden="true"></span><?php require MAIN_HOME . 'Public/Views/layouts/login_nebula_rings.php'; ?><div class="nb-strip" aria-hidden="true"><span><i class="nb-dot ok"></i>SECURE CHANNEL</span><span class="nb-lock">&#128274; TLS</span></div><?php elseif (!$rClassicLogin): ?><span class="panel-frame" aria-hidden="true"></span><?php endif; ?>
 
                     <div class="panel-logo">
-                        <?php if ($rNebula): ?><div class="nb-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div><?php endif; ?>
+                        <?php if ($rNebula): ?><div class="nb-mark" aria-hidden="true"><span class="nb-orbit"></span><svg viewBox="0 0 24 24" fill="#fff"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div><?php endif; ?>
                         <h1 class="panel-logo-main"><?= htmlspecialchars($rBrand, ENT_QUOTES) ?></h1>
                         <div class="panel-title"><?= $language::get('admin_access') ?></div>
                     </div>
