@@ -100,7 +100,8 @@ class OdinImportCommand implements CommandInterface {
 			// among them with millions of rows) are never imported: dropped here,
 			// or the migration's recovery copy of the source pages through them
 			// for an hour. The backup file itself stays in the import folder.
-			$rJunk = array_values(array_intersect(MigrateCommand::LEGACY_JUNK, array_keys(OdinImport::backupTables($odb))));
+			// admin_settings stays: the migration reads Odin's reCAPTCHA keys from it.
+			$rJunk = array_values(array_diff(array_intersect(MigrateCommand::LEGACY_JUNK, array_keys(OdinImport::backupTables($odb))), ['admin_settings']));
 			foreach ($rJunk as $rTable) {
 				$odb->query('DROP TABLE IF EXISTS `' . $rTable . '`;');
 			}
