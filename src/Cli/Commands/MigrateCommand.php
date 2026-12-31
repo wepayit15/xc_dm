@@ -32,6 +32,9 @@ class MigrateCommand implements CommandInterface {
 		'user_activity', 'user_activity_now', 'client_logs', 'stream_logs', 'reg_userlog', 'credits_log', 'login_users',
 		'login_flood', 'server_activity', 'dashboard_statistics', 'admin_settings', 'xtream_main', 'licence', 'cronjobs',
 		'tmdb_async', 'movie_containers', 'stream_subcategories', 'streams_seasons', 'reseller_imex', 'devices',
+		// XC_DM v094: Odin's blocked-request log (millions of rows; saving it for a
+		// module, a page of 1,000 at a time, took hours, and nothing reads it).
+		'odin_blocker',
 	];
 
 	/**
@@ -64,6 +67,25 @@ class MigrateCommand implements CommandInterface {
 	public static function moduleTables(array $rTables, array $rCoreTables): array {
 		$rCore = array_flip(array_merge(self::XUI_TABLES, self::XC_TABLES, self::LEGACY_JUNK, $rCoreTables));
 		return array_values(array_filter($rTables, static fn(string $rTable): bool => !isset($rCore[$rTable])));
+	}
+
+	/**
+	 * XC_DM v094: the tables to migrate that the backup has. The lists name
+	 * every variant of the old panels' schemas (an Xtream Codes backup has
+	 * `reg_users`, not `members`; `streaming_servers`, not `servers`), and each
+	 * step reads its table without asking first: a missing table failed the
+	 * query, which MigrationGuard turns into a stop for the whole migration.
+	 *
+	 * @param string[] $rWanted
+	 * @return string[]
+	 */
+	public static function presentTables(MigrationGuard $rMigration, DatabaseHandler $rBackup, array $rWanted): array {
+		$rMigration->query($rBackup, 'SHOW TABLES;');
+		$rHave = [];
+		foreach ($rBackup->get_rows() ?: [] as $rRow) {
+			$rHave[(string) reset($rRow)] = true;
+		}
+		return array_values(array_filter($rWanted, static fn($rTable): bool => isset($rHave[(string) $rTable])));
 	}
 
 	public function getName(): string {

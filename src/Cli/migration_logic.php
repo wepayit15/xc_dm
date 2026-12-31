@@ -117,6 +117,7 @@ if ($odb->num_rows() > 0) {
 	if (count($rMigrateOptions) == 0) {
 		$rMigrateOptions = $rXUITableList;
 	}
+	$rMigrateOptions = MigrateCommand::presentTables($rMigration, $odb, $rMigrateOptions);
 	$rItemCount = 0;
 	foreach ($rXUITableList as $rTable) {
 		$rMigration->query($odb, 'SHOW TABLES LIKE ?;', $rTable);
@@ -720,6 +721,7 @@ if ($odb->num_rows() > 0) {
 	if (count($rMigrateOptions) == 0) {
 		$rMigrateOptions = $rTableList;
 	}
+	$rMigrateOptions = MigrateCommand::presentTables($rMigration, $odb, $rMigrateOptions);
 	$rItemCount = 0;
 	foreach ($rTableList as $rTable) {
 		$rMigration->query($odb, 'SHOW TABLES LIKE ?;', $rTable);
