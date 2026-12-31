@@ -377,6 +377,88 @@ final class OdinImport {
 		return $rAdded;
 	}
 
+	/** Where the panel's own streams of types not chosen wait while the migration runs. */
+	public const KEEP_TABLES = ['streams' => '_odin_keep_streams', 'streams_servers' => '_odin_keep_streams_servers', 'streams_options' => '_odin_keep_streams_options'];
+
+	/**
+	 * The migration empties `streams`, `streams_servers` and `streams_options`
+	 * whole when any stream group is imported. The panel's streams of the
+	 * types not chosen are kept aside and put back (an unticked group is not
+	 * touched). No stream group chosen: those tables are not touched at all.
+	 *
+	 * @param string[] $rGroups
+	 * @return int[]
+	 */
+	public static function keepTypes(array $rGroups): array {
+		$rStreams = array_intersect($rGroups, ['live', 'films', 'series']);
+		if ($rStreams === []) {
+			return [];
+		}
+		$rChosen = [];
+		foreach ($rStreams as $rGroup) {
+			$rChosen = array_merge($rChosen, self::GROUPS[$rGroup]['types']);
+		}
+		return array_values(array_diff(array_merge(self::LIVE_TYPES, self::FILM_TYPES, self::EPISODE_TYPES), $rChosen));
+	}
+
+	/** Whether the kept streams are waiting (an earlier attempt kept them). */
+	public static function streamsKept(DatabaseHandler $db): bool {
+		$db->query('SELECT COUNT(*) FROM `information_schema`.`tables` WHERE `table_schema` = DATABASE() AND `table_name` = ?;', self::KEEP_TABLES['streams']);
+		return (int) $db->get_col() > 0;
+	}
+
+	/** Copy the panel's streams of these types, with their server rows and options, aside. Returns how many. */
+	public static function keepStreams(DatabaseHandler $db, array $rTypes): int {
+		self::dropKept($db);
+		$rTypes = array_values(array_filter(array_map('intval', $rTypes)));
+		$rIn = $rTypes === [] ? '0' : implode(', ', $rTypes);
+		foreach (self::KEEP_TABLES as $rTable => $rKeep) {
+			$db->query('CREATE TABLE `' . $rKeep . '` LIKE `' . $rTable . '`;');
+		}
+		$db->query('INSERT INTO `' . self::KEEP_TABLES['streams'] . '` SELECT * FROM `streams` WHERE `type` IN (' . $rIn . ');');
+		$db->query('INSERT INTO `' . self::KEEP_TABLES['streams_servers'] . '` SELECT `ss`.* FROM `streams_servers` `ss` JOIN `streams` `s` ON `s`.`id` = `ss`.`stream_id` WHERE `s`.`type` IN (' . $rIn . ');');
+		$db->query('INSERT INTO `' . self::KEEP_TABLES['streams_options'] . '` SELECT `so`.* FROM `streams_options` `so` JOIN `streams` `s` ON `s`.`id` = `so`.`stream_id` WHERE `s`.`type` IN (' . $rIn . ');');
+		$db->query('SELECT COUNT(*) FROM `' . self::KEEP_TABLES['streams'] . '`;');
+		return (int) $db->get_col();
+	}
+
+	/**
+	 * Put the kept streams back as they were (their servers, on demand and
+	 * options). A kept stream whose id an imported one now has is not put
+	 * back (counted as clashed). Null when nothing was kept.
+	 *
+	 * @return array{kept: int, clashed: int}|null
+	 */
+	public static function restoreStreams(DatabaseHandler $db): ?array {
+		if (!self::streamsKept($db)) {
+			return null;
+		}
+		[$rStreams, $rServers, $rOptions] = array_values(self::KEEP_TABLES);
+		$db->query('SELECT COUNT(*) FROM `' . $rStreams . '` `k` JOIN `streams` `s` ON `s`.`id` = `k`.`id`;');
+		$rClashed = (int) $db->get_col();
+		if ($rClashed > 0) {
+			$db->query('DELETE `k` FROM `' . $rStreams . '` `k` JOIN `streams` `s` ON `s`.`id` = `k`.`id`;');
+		}
+		$db->query('INSERT INTO `streams` SELECT * FROM `' . $rStreams . '`;');
+		// Server rows and options get new row ids: the imported rows may hold the old ones.
+		foreach ([$rServers => ['streams_servers', 'server_stream_id'], $rOptions => ['streams_options', 'id']] as $rKeep => [$rTable, $rKey]) {
+			$db->query('SHOW COLUMNS FROM `' . $rTable . '`;');
+			$rColumns = array_values(array_filter(array_column($db->get_rows() ?: [], 'Field'), static fn($rField): bool => $rField !== $rKey));
+			$rList = '`' . implode('`, `', $rColumns) . '`';
+			$db->query('INSERT INTO `' . $rTable . '` (' . $rList . ') SELECT ' . '`k`.' . implode(', `k`.', array_map(static fn($c) => '`' . $c . '`', $rColumns)) . ' FROM `' . $rKeep . '` `k` JOIN `' . $rStreams . '` `ks` ON `ks`.`id` = `k`.`stream_id`;');
+		}
+		$db->query('SELECT COUNT(*) FROM `' . $rStreams . '`;');
+		$rKept = (int) $db->get_col();
+		self::dropKept($db);
+		return ['kept' => $rKept, 'clashed' => $rClashed];
+	}
+
+	public static function dropKept(DatabaseHandler $db): void {
+		foreach (self::KEEP_TABLES as $rKeep) {
+			$db->query('DROP TABLE IF EXISTS `' . $rKeep . '`;');
+		}
+	}
+
 	/** This panel's MAIN server (its id), where every stream goes. */
 	public static function mainServer(DatabaseHandler $db): int {
 		$db->query('SELECT `id` FROM `servers` WHERE `is_main` = 1 ORDER BY `id` ASC LIMIT 1;');

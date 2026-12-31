@@ -4,6 +4,7 @@ namespace XcVm\Cli\Commands;
 
 use XcVm\Cli\CommandInterface;
 use XcVm\Core\Backup\BackupService;
+use XcVm\Core\Cluster\StreamVersions;
 use XcVm\Core\Config\SettingsManager;
 use XcVm\Core\Database\DatabaseHandler;
 use XcVm\Domain\Import\OdinImport;
@@ -157,6 +158,15 @@ class OdinImportCommand implements CommandInterface {
 		$rKeep = (array) ($rState['keep'] ?? []);
 		$rKeep['settings'] ??= OdinImport::settingsSnapshot($db);
 		$rKeep['admins'] ??= OdinImport::adminSnapshot($db);
+		// The panel's streams of types not ticked: the migration empties the
+		// stream tables whole, so they are kept aside (once: a retry keeps
+		// what the first attempt kept) and put back after it.
+		$rKeepTypes = OdinImport::keepTypes($rGroups);
+		if ($rKeepTypes !== [] && empty($rKeep['streams'])) {
+			$rKept = OdinImport::keepStreams($db, $rKeepTypes);
+			$rKeep['streams'] = true;
+			OdinImport::log('Keeping this panel\'s ' . number_format($rKept) . ' streams of the types not ticked.');
+		}
 		$rState['keep'] = $rKeep;
 		OdinImport::saveState($rState);
 		$rSettings = $rOptions['keep_settings'] ? $rKeep['settings'] : [];
@@ -184,6 +194,17 @@ class OdinImportCommand implements CommandInterface {
 			$rMain = OdinImport::mainServer($db);
 			$rMoved = OdinImport::streamsToMain($db, $rMain, $rOptions['live_on_demand']);
 			OdinImport::log('Streams on this MAIN server: ' . number_format($rMoved['moved']) . ' moved from Odin\'s servers, ' . number_format($rMoved['added']) . ' live given a server' . ($rOptions['live_on_demand'] ? ', ' . number_format($rMoved['on_demand']) . ' live and radio on demand' : '') . '.');
+		}
+		if (!empty($rKeep['streams'])) {
+			$rBack = OdinImport::restoreStreams($db);
+			unset($rKeep['streams'], $rState['keep']['streams']);
+			OdinImport::saveState($rState);
+			if ($rBack !== null) {
+				OdinImport::log('Put back this panel\'s ' . number_format($rBack['kept']) . ' streams of the types not ticked, on their servers as before' . ($rBack['clashed'] > 0 ? '; ' . number_format($rBack['clashed']) . ' had the id of an imported stream and were not put back (in the panel backup)' : '') . '.');
+				if (!StreamVersions::seedHolders($db) || StreamVersions::reset($db) <= 0) {
+					OdinImport::log('Warning: stream versions could not be updated; load balancers pick the streams up at their next full check.');
+				}
+			}
 		}
 		if (in_array('bouquets', $rGroups, true) || $rDropped > 0) {
 			$rTidied = OdinImport::tidyBouquets($db);

@@ -15,6 +15,13 @@ Versions are listed newest first.
 
 ---
 
+## v096 — Import from Odin: unticked stream types stay
+
+### Fixed
+- **Import from Odin replaced streams that were not ticked.** The core migration empties `streams`, `streams_servers` and `streams_options` whole when any stream group (live, movies or series) is imported, and the types not ticked were then dropped: importing only live channels deleted the panel's movies and episodes. The panel's streams of the types not ticked are now copied aside before the migration (`_odin_keep_*` tables, once per import so a retry keeps the first copy) and put back after it, with their server rows, on-demand setting and options as they were; stream versions are re-seeded so load balancers see them. A kept stream whose id an imported stream now has is not put back and is reported (it is in the panel backup taken first). With no stream group ticked the stream tables are not touched, as before.
+- Code: `OdinImport::keepTypes`, `keepStreams`, `streamsKept`, `restoreStreams`, `dropKept`; `OdinImportCommand::run`.
+- Tests: `OdinImportTest::testOnlyTickedStreamTypesAreReplaced`, `testThePanelsUntickedStreamsComeBackAsTheyWere`.
+
 ## v095 (2026-12-31)
 
 - **"Nebula" sign-in design** (Settings → Login design → Nebula (blue)), for the admin and reseller sign-in pages, next to Simple and Sci-Fi. Deep blue sci-fi, drawn without images: drifting nebula glow, star dust, a live particle network (canvas), a moving perspective grid under a glowing horizon, a scan line; HUD rings turning behind the panel; read-outs in the screen corners (status, a live clock, scrolling code, a signal meter). The panel is a 3D HUD plate like the Sci-Fi one: cut corners, a glowing neon edge (blue to orange, slowly turning) that follows them, an inner frame line, visible depth under it with an orange edge, neon legs off the lower corners and accents on the top and sides; a "secure channel" strip and a holographic shimmer; fields and button with cut corners and a bevel; the dashboard's orange bolt with an orbiting spark above the panel name; an orange sign-in button with a light sweep. On phones the rings and two read-outs step aside; animations stop for "reduce motion".

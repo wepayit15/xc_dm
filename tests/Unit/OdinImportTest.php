@@ -102,6 +102,46 @@ final class OdinImportTest extends TestCase {
 		$this->assertSame(1, (int) $db->get_col());
 	}
 
+	public function testOnlyTickedStreamTypesAreReplaced(): void {
+		$this->assertSame([], OdinImport::keepTypes(['lines', 'bouquets']), 'no stream group: the stream tables are not touched');
+		$this->assertSame([2, 5], OdinImport::keepTypes(['live', 'epg']));
+		$this->assertSame([1, 3, 4, 5], OdinImport::keepTypes(['films']));
+		$this->assertSame([], OdinImport::keepTypes(['live', 'films', 'series']));
+	}
+
+	public function testThePanelsUntickedStreamsComeBackAsTheyWere(): void {
+		$db = $this->streamDb();
+		OdinImport::dropKept($db);
+		// The panel: live 1, film 2 on a load balancer (7) on demand with an option, episode 3.
+		$db->exec("INSERT INTO `streams` VALUES (1, 1), (2, 2), (3, 5);");
+		$db->exec("INSERT INTO `streams_servers` (`server_stream_id`, `stream_id`, `server_id`, `parent_id`, `on_demand`) VALUES (10, 1, 1, NULL, 1), (11, 2, 7, 1, 1), (12, 3, 1, NULL, 0);");
+		$db->exec("INSERT INTO `streams_options` (`id`, `stream_id`) VALUES (5, 2);");
+
+		$this->assertSame(2, OdinImport::keepStreams($db, OdinImport::keepTypes(['live'])));
+		$this->assertTrue(OdinImport::streamsKept($db));
+
+		// The migration empties the tables and brings Odin's live 1 and 3 (3 is the panel's episode id).
+		$db->exec('TRUNCATE `streams`;');
+		$db->exec('TRUNCATE `streams_servers`;');
+		$db->exec('TRUNCATE `streams_options`;');
+		$db->exec("INSERT INTO `streams` VALUES (1, 1), (3, 1);");
+		$db->exec("INSERT INTO `streams_servers` (`server_stream_id`, `stream_id`, `server_id`) VALUES (1, 1, 1), (2, 3, 1);");
+		$db->exec("INSERT INTO `streams_options` (`id`, `stream_id`) VALUES (5, 1);");
+
+		$this->assertSame(['kept' => 1, 'clashed' => 1], OdinImport::restoreStreams($db));
+		$this->assertFalse(OdinImport::streamsKept($db), 'the kept tables are dropped');
+		$this->assertNull(OdinImport::restoreStreams($db), 'nothing to put back twice');
+
+		$db->query('SELECT `id`, `type` FROM `streams` ORDER BY `id`;');
+		$this->assertSame([[1, 1], [2, 2], [3, 1]], array_map(static fn(array $r): array => [(int) $r['id'], (int) $r['type']], $db->get_rows()));
+		$db->query('SELECT `server_id`, `parent_id`, `on_demand` FROM `streams_servers` WHERE `stream_id` = 2;');
+		$this->assertSame([[7, 1, 1]], array_map(static fn(array $r): array => [(int) $r['server_id'], (int) $r['parent_id'], (int) $r['on_demand']], $db->get_rows()));
+		$db->query('SELECT COUNT(*) FROM `streams_servers`;');
+		$this->assertSame(3, (int) $db->get_col(), 'the clashed episode brings no server row');
+		$db->query('SELECT COUNT(*) FROM `streams_options` WHERE `stream_id` = 2;');
+		$this->assertSame(1, (int) $db->get_col());
+	}
+
 	private function streamDb(): TestDb {
 		$db = new TestDb();
 		$db->exec('CREATE TABLE `streams` (`id` int PRIMARY KEY, `type` int);');
