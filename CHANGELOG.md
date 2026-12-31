@@ -15,6 +15,12 @@ Versions are listed newest first.
 
 ---
 
+## v100 — Movies page: status filter
+
+### Fixed
+- **The Movies page had no status filter.** `TableController::handleMovies` reads `filter` 1–8 (Encoded, Encoding, Down, Ready, Direct, No TMDb Match, Duplicate, Transcoding), and the Streams and Episodes pages offer it, but the Bootstrap 5 Movies view never had the dropdown nor sent the value. The view now has a Filter select next to Server, sends it with the table request and reloads the table on change; Resolution, Video and Audio stay as text boxes, narrower to make room.
+- Code: `Public/Views/admin/movies.php`.
+
 ## v099 — Import from Odin: resellers land in the right group
 
 ### Fixed

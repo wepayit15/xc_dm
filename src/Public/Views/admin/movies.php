@@ -59,15 +59,25 @@ $rCanPlayer = Authorization::check('adv', 'player');
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-6 col-lg-2">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label class="form-label" for="filter-status"><?= $language::get('filter'); ?></label>
+                <select id="filter-status" class="form-select">
+                    <option value=""><?= $language::get('no_filter'); ?></option>
+                    <?php // The values TableController::handleMovies reads (filter 1–8). ?>
+                    <?php foreach ([1 => 'encoded', 2 => 'encoding', 3 => 'down', 4 => 'ready', 5 => 'direct', 6 => 'no_tmdb_match', 7 => 'duplicate', 8 => 'transcoding'] as $rK => $rV): ?>
+                        <option value="<?= $rK; ?>"><?= $language::get($rV); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-4 col-lg-1">
                 <label class="form-label" for="filter-resolution"><?= $language::get('resolution'); ?></label>
                 <input type="text" id="filter-resolution" class="form-control" autocomplete="off">
             </div>
-            <div class="col-6 col-lg-2">
+            <div class="col-4 col-lg-1">
                 <label class="form-label" for="filter-video"><?= $language::get('video'); ?></label>
                 <input type="text" id="filter-video" class="form-control" autocomplete="off">
             </div>
-            <div class="col-6 col-lg-2">
+            <div class="col-4 col-lg-1">
                 <label class="form-label" for="filter-audio"><?= $language::get('audio'); ?></label>
                 <input type="text" id="filter-audio" class="form-control" autocomplete="off">
             </div>
@@ -185,6 +195,7 @@ LayoutRenderer::renderFooter('admin');
                     d.id = 'movies';
                     d.category = document.getElementById('filter-category').value;
                     d.server = document.getElementById('filter-server').value;
+                    d.filter = document.getElementById('filter-status').value;
                     d.resolution = document.getElementById('filter-resolution').value;
                     d.video = document.getElementById('filter-video').value;
                     d.audio = document.getElementById('filter-audio').value;
@@ -347,7 +358,7 @@ LayoutRenderer::renderFooter('admin');
             });
         })();
 
-        ['filter-server'].forEach(function(id) {
+        ['filter-server', 'filter-status'].forEach(function(id) {
             document.getElementById(id).addEventListener('change', function() {
                 table.ajax.reload();
             });
