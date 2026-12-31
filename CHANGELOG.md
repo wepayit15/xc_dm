@@ -15,6 +15,20 @@ Versions are listed newest first.
 
 ---
 
+## v094 (2026-12-31)
+
+- **Import from Odin** (admin: profile menu → Import from Odin; full admins with the `database` permission). An Odin / Xtream Codes database backup into this panel, by groups, in replace mode: each chosen group is emptied here and filled from the backup; groups not chosen are not touched.
+  1. The backup (`.sql` or `.sql.gz`) is uploaded in 6 MB pieces (the panel takes requests up to 8 MB) or copied to `/home/xc_vm/backups/import/`.
+  2. **Load** restores it into the migration database `xc_vm_migrate` (not the panel) in the background and counts what it holds per group; a backup that is not an Odin / Xtream Codes schema is refused.
+  3. Groups: resellers and admins (with their groups), packages, lines, MAG and Enigma2 devices (they bring their lines), bouquets, categories, live channels and radio, films, series and episodes, EPG sources, transcoding profiles, RTMP IPs, blocked IPs / user agents / ISPs, tickets. Options: live channels and radio on demand; keep this panel's name, time zone and reCAPTCHA keys; keep this panel's admin accounts next to Odin's.
+  4. **Import** backs up this panel first (`pre_odin_import_…` on the Backups page), runs the core migration for exactly the chosen groups' tables, then: streams of types not chosen are taken out (the stream tables hold every type), every stream is put once on this panel's MAIN server (Odin's servers are never imported; a live channel with no server gets one), live and radio optionally on demand, bouquets lose the ids of streams not imported, and the kept settings and admin accounts are put back. Progress is shown live on the page.
+  - `Domain\Import\OdinImport`, `console.php odin:import load|run` (`OdinImportCommand`), `OdinImportController`, `OdinImportAjaxController` (`odin_import_upload`, `_load`, `_run`, `_status`), `Views/admin/odin_import.php`. MAIN only (left out of the LB build).
+- **Migration fixes** (found importing a real Odin backup):
+  - The restore (`tools migration`, and the import's load) stopped at Odin's triggers: they name `DEFINER=root@localhost`, which the panel's database user may not create (ERROR 1227). The copy for the restore now leaves out the DEFINER of triggers, views and routines (rows are copied as they are), and a failed restore says what MariaDB answered (`XC_VM::$lastRestoreError`) instead of only "Restore failed".
+  - The migration of an Xtream Codes / Odin backup stopped right after the accounts: its table list also names other panels' tables (`members`, `groups`, `servers`, `stream_servers`, `categories`), each step read its table without asking, and a missing table failed the query, which `MigrationGuard` turns into a stop. Only the tables the backup has are migrated now (`MigrateCommand::presentTables()`).
+  - `odin_blocker` (Odin's blocked-request log, millions of rows) is legacy junk: dropped, not saved for modules (saving it a page of 1,000 rows at a time took hours).
+- Tests: `OdinImportTest`, `MigratePresentTablesTest`, `ToolsMigrationDumpTest` (owners left out, rows kept), `NavbarProfileMenuTest` (the new menu entry).
+
 ## v093 (2026-12-31)
 
 - **Installer: MariaDB's data and message directories are taken from the system, not hard-coded.** Ubuntu 26.04's MariaDB 11.8 (11.8.6-5 on) keeps its data in `/var/lib/mariadb` and its messages in `/usr/share/mariadb`; the installer's `50-server.cnf` named `/var/lib/mysql` and `/usr/share/mysql`, which do not exist there, so MariaDB stopped at the restart with the panel's settings ("Can't create test file /var/lib/mysql/…") and the database could not be imported. `mariadb_datadir()` picks the directory that holds MariaDB's data (`ibdata1` or the `mysql` schema), and the messages directory is `/usr/share/mariadb` only where `/usr/share/mysql/english` does not exist. Ubuntu 24.04 keeps `/var/lib/mysql` and `/usr/share/mysql` (checked on MAIN).

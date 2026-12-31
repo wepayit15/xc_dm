@@ -632,6 +632,10 @@ class CoreNavbarProvider implements NavbarProviderInterface {
 			->parent('profile')->url('backups')
 			->label('backup_settings')->permissions(['database'])->order(30));
 
+		NavbarRegistry::add((new NavbarItem('profile.odin_import'))
+			->parent('profile')->url('odin_import')
+			->label('odin_import')->permissions(['database'])->order(32));
+
 		NavbarRegistry::add((new NavbarItem('profile.module_backups'))
 			->parent('profile')->url('module_backups')
 			->label('module_backups')->permissions(['database'])->order(35));

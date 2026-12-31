@@ -44,6 +44,7 @@ LB_DIRS_TO_REMOVE := \
 	Domain/Cluster \
 	Domain/Alert \
 	Domain/Payment \
+	Domain/Import \
 	Domain/Backup \
 	Public/cluster \
 	Public/Controllers/Admin \
@@ -86,6 +87,7 @@ LB_FILES_TO_REMOVE := \
 	config/rclone.conf \
 	Cli/migration_logic.php \
 	Cli/Commands/MigrateCommand.php \
+	Cli/Commands/OdinImportCommand.php \
 	Cli/Commands/MigrationGuard.php \
 	Cli/Commands/MigrationSourceBackup.php \
 	Cli/Commands/DbMigrateCommand.php \

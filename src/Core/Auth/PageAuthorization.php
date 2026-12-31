@@ -341,6 +341,7 @@ class PageAuthorization {
 				return Authorization::check('adv', 'settings');
 
 			case 'backups':
+			case 'odin_import':
 			case 'module_backups':
 			case 'cache':
 			case 'setup':
