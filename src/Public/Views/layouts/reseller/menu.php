@@ -222,7 +222,7 @@ $_resellerMenuSections = [
             <!-- XC_DM v066: brand mark (bolt + name, shown once) -->
             <style>
 /* XC_DM v066: brand mark: a bolt and the name in a warm gradient, with a light sweep every few seconds. */
-.xcdm-bolt{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#ffb020 0%,#ff6a00 55%,#e8243c 100%);box-shadow:0 2px 10px rgba(255,106,0,.45);color:#fff;flex:0 0 auto}
+.xcdm-bolt{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#2f8cff 0%,#17408f 100%);box-shadow:0 2px 10px rgba(47,140,255,.45);color:#fff;flex:0 0 auto}
 .xcdm-bolt svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 .xcdm-name{position:relative;display:inline-block;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,#ffffff 0%,#bfe0ff 40%,#ffb020 75%,#ffffff 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:xcdm-flow 6s linear infinite}
 .xcdm-name::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);background-size:250% 100%;background-position:150% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;pointer-events:none;animation:xcdm-shine 4s ease-in-out infinite}

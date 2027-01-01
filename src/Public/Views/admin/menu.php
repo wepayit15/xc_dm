@@ -267,7 +267,7 @@ $_menuSections = [
             <!-- XC_DM v066: brand mark (bolt + name, shown once), with the installed XC_DM version -->
             <style>
 /* XC_DM v066: brand mark: a bolt and the name in a warm gradient, with a light sweep every few seconds. */
-.xcdm-bolt{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#ffb020 0%,#ff6a00 55%,#e8243c 100%);box-shadow:0 2px 10px rgba(255,106,0,.45);color:#fff;flex:0 0 auto}
+.xcdm-bolt{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#2f8cff 0%,#17408f 100%);box-shadow:0 2px 10px rgba(47,140,255,.45);color:#fff;flex:0 0 auto}
 .xcdm-bolt svg{filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 .xcdm-name{position:relative;display:inline-block;font-weight:800;letter-spacing:.5px;background:linear-gradient(90deg,#ffffff 0%,#bfe0ff 40%,#ffb020 75%,#ffffff 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:xcdm-flow 6s linear infinite}
 .xcdm-name::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.85) 50%,transparent 70%);background-size:250% 100%;background-position:150% 0;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;pointer-events:none;animation:xcdm-shine 4s ease-in-out infinite}
@@ -277,7 +277,7 @@ $_menuSections = [
 @media (prefers-reduced-motion:reduce){.xcdm-name,.xcdm-name::after{animation:none}}
 </style>
             <span class="app-brand-logo demo"><span class="xcdm-bolt"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></span></span>
-            <span class="app-brand-text demo menu-text ms-2"><span class="xcdm-name" data-text="<?= htmlspecialchars($rSettings['server_name'] ?: 'XC_DM'); ?>"><?= htmlspecialchars($rSettings['server_name'] ?: 'XC_DM'); ?></span><?php if (defined('XC_VM_BUILD')): ?> <small class="badge bg-label-warning align-middle ms-1" style="font-size:.62rem;" title="Installed XC_DM version"><?= htmlspecialchars(preg_replace('/^selfhosted-/', '', (string) XC_VM_BUILD)); ?></small><?php endif; ?></span>
+            <span class="app-brand-text demo menu-text ms-2"><span class="xcdm-name" data-text="<?= htmlspecialchars($rSettings['server_name'] ?: 'XC_DM'); ?>"><?= htmlspecialchars($rSettings['server_name'] ?: 'XC_DM'); ?></span><?php if (defined('XC_VM_BUILD')): ?> <small class="badge align-middle ms-1" style="font-size:.62rem;background:#2f8cff;color:#fff;" title="Installed iStream version"><?= htmlspecialchars(preg_replace('/^selfhosted-/', '', (string) XC_VM_BUILD)); ?></small><?php endif; ?></span>
         </a>
         <a href="javascript:void(0);" class="layout-menu-toggle menu-link text-large ms-auto">
             <i class="icon-base ti menu-toggle-icon d-none d-xl-block"></i>
