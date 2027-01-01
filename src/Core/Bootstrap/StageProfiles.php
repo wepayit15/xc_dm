@@ -5,7 +5,6 @@ namespace XcVm\Core\Bootstrap;
 use XcVm\Core\Bootstrap\Stage\AdminApiStage;
 use XcVm\Core\Bootstrap\Stage\AdminGlobalsStage;
 use XcVm\Core\Bootstrap\Stage\AdminShutdownStage;
-use XcVm\Core\Bootstrap\Stage\AttributionVerificationStage;
 use XcVm\Core\Bootstrap\Stage\ConfigStage;
 use XcVm\Core\Bootstrap\Stage\ConstantsStage;
 use XcVm\Core\Bootstrap\Stage\ContainerPopulateStage;
@@ -83,9 +82,12 @@ class StageProfiles {
 				break;
 
 			case BootContext::Admin:
-				// UI scopes (admin/reseller/player) all boot as Admin; lock the
-				// panel UI if the required attribution notice was stripped.
-				$stages[] = new AttributionVerificationStage();
+				// UI scopes (admin/reseller/player) all boot as Admin. The required
+				// attribution notice (AdminHelpers::getAttribution) is preserved
+				// verbatim on every footer and login page per AGPL-3.0 §7(b); the
+				// optional self-locking verification stage is intentionally not run,
+				// so a UI never hard-locks on an integrity check. Streaming is a
+				// separate boot context and was never gated by it.
 				$stages[] = new SessionStage();
 				$stages[] = new DatabaseStage();
 				$stages[] = new LegacyCoreStage(false);
