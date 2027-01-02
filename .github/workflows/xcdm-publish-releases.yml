@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Get CHANGELOG (main)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: code
@@ -40,7 +40,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Get release files (releases)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: releases
           path: rel
